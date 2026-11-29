@@ -117,7 +117,7 @@ body { font-family: var(--body); overflow-x: hidden; }
 .wordmark { font-family: var(--display); font-weight: 500; font-size: 11px; letter-spacing: .32em; color: var(--bone); text-transform: uppercase; }
 
 /* ---------- Floating pill nav ---------- */
-.pillnav { position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--rule); border-radius: 999px; background: rgba(17, 19, 21, .55); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
+.pillnav { position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--rule); border-radius: 999px; background: rgba(17, 19, 21, .9); /* near-opaque: at .55 headings scrolling underneath made the nav's own text unreadable */ backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); }
 .pillnav ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .pillnav button { font: 500 12px/1 var(--display); letter-spacing: .04em; color: var(--bone); background: none; border: 0; border-radius: 999px; padding: 10px 14px; cursor: pointer; transition: background .25s, color .25s; will-change: transform; }
 .pillnav ul button:hover, .pillnav ul button:focus-visible { background: rgba(233, 231, 224, .08); }
