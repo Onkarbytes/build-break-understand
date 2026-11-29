@@ -254,8 +254,10 @@ body.past .hud, body.past #labels, body.past .copy, body.past #panel { opacity: 
 .ask { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 34px; align-items: center; }
 .ask-l { font: 400 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--graphite-text); margin-right: 6px; }
 .q { font: 500 14px/1 var(--display); color: var(--fg); background: rgba(17, 19, 21, .06); border: 1px solid var(--dim); border-radius: 999px; padding: 12px 16px; cursor: pointer; transition: background .2s, color .2s, transform .2s; }
-.q:hover:not(:disabled), .q:focus-visible { background: var(--signal); color: var(--on-signal); border-color: var(--signal); transform: translateY(-2px); }
-.q:disabled { opacity: .35; cursor: default; text-decoration: line-through; }
+.q:not([aria-disabled="true"]):hover, .q:not([aria-disabled="true"]):focus-visible { background: var(--signal); color: var(--on-signal); border-color: var(--signal); transform: translateY(-2px); }
+/* asked questions stay focusable (aria-disabled, not disabled) so keyboard focus isn't dropped to <body> */
+.q[aria-disabled="true"] { opacity: .35; cursor: default; text-decoration: line-through; }
+.q[aria-disabled="true"]:focus-visible { opacity: .6; outline: 2px solid var(--fg); outline-offset: 2px; }
 @keyframes pop { from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.92); } }
 @keyframes blink { 50% { opacity: 1; } }
 
@@ -293,7 +295,7 @@ body.past .hud, body.past #labels, body.past .copy, body.past #panel { opacity: 
   .chip .pulse, .typing i { animation: none; }
   .typing i { opacity: .7; }
   .wp .dot, .q, .hello i, #panel .enter i, .eot .eot-w span { transition: none; }
-  .wp.on .dot, .q:hover:not(:disabled), .q:focus-visible, .hello:hover i, .hello:focus-visible i,
+  .wp.on .dot, .q:not([aria-disabled="true"]):hover, .q:not([aria-disabled="true"]):focus-visible, .hello:hover i, .hello:focus-visible i,
   #panel .enter:hover i, #panel .enter:focus-visible i, .eot:hover .eot-w span { transform: none; }
 }
 
