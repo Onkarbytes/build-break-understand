@@ -112,7 +112,7 @@ export function Trace() {
   return (
     <div className="stage-frame bleed trace3d">
       <BoomScene />
-      <Hud tl="Module 03 · Instrument boom" tr="Live trace" bl={<b ref={read}>f 3.00 · A 0.45</b>} br="Move the cursor to tune: ← → frequency · ↑ ↓ amplitude" />
+      <Hud tl="Module 03 · Instrument boom" tr="Simulated spectrum · waterfall of the last 56 sweeps" bl={<b ref={read}>f 3.00 · A 0.45</b>} br="Move the cursor to tune: ← → frequency · ↑ ↓ amplitude" />
     </div>
   );
 }
@@ -157,29 +157,45 @@ export function SolarCalendar({ entries, start }: { entries: { date: string; tit
 
 export function Core() {
   const read = useRef<HTMLElement>(null);
-  const heat = useRef<{ v: number } | null>(null);
-  useEffect(() => { import("./stage/RtgScene").then((m) => { heat.current = m.HEAT; }); }, []);
-  useTicker(() => { const h = heat.current; if (h && read.current) read.current.textContent = `${Math.round(h.v * 100)}%`; });
+  const mod = useRef<{ HEAT: { v: number }; IGNITE: { n: number } } | null>(null);
+  useEffect(() => { import("./stage/RtgScene").then((m) => { mod.current = m; }); }, []);
+  useTicker(() => { const h = mod.current?.HEAT; if (h && read.current) read.current.textContent = `${Math.round(h.v * 100)}%`; });
   return (
-    <div className="stage-frame tall core3d" data-rv>
+    <div className="stage-frame tall core3d" data-rv onPointerDown={() => { if (mod.current) mod.current.IGNITE.n++; }}>
       <RtgScene />
-      <Hud tl="Module 05 · RTG power core" tr="Upcoming" bl={<>Core heat <b ref={read}>0%</b></>} br="Bring the cursor closer" />
+      <Hud tl="Module 05 · RTG power core" tr="Upcoming · a toy model, 6,000 particles" bl={<>Core heat <b ref={read}>0%</b></>} br="Get close to heat it · click to ignite" />
     </div>
   );
 }
 
 /* ───────────── Contact · the antenna turns to follow you ───────────── */
 
+const HELLO: [string, string][] = [["H", "...."], ["E", "."], ["L", ".-.."], ["L", ".-.."], ["O", "---"]];
+
 export function Uplink({ channels }: { channels: { label: string; detail: string; href: string }[] }) {
   const [lock, setLock] = useState<string | null>(null);
+  // touch screens can't hover a channel, so the dish keys its hello to Earth on its own there
+  const [touch, setTouch] = useState(false);
+  useEffect(() => { setTouch(window.matchMedia("(hover: none)").matches); }, []);
+  const link = useRef<{ state: number; letter: number } | null>(null);
+  const letters = useRef<(HTMLElement | null)[]>([]);
+  const status = useRef<HTMLElement>(null);
+  useEffect(() => { import("./stage/DishScene").then((m) => { link.current = m.LINK; }); }, []);
+  useTicker(() => {
+    const l = link.current; if (!l) return;
+    letters.current.forEach((el, i) => { if (el) el.dataset.s = l.state < 2 ? "" : i === l.letter ? "on" : l.letter < 0 || i < l.letter ? "sent" : ""; });
+    if (status.current) status.current.textContent = l.state === 0 ? "Searching" : l.state === 1 ? "Acquiring Earth" : "Transmitting";
+  });
   return (
     <div className="uplink">
       <div className="stage-frame tall">
-        <DishScene locked={!!lock} />
-        <Hud tl="Module 06 · High-gain antenna" tr={lock ? <>Locked · <b>{lock}</b></> : "Searching for a signal…"} br="It follows your cursor" />
+        <DishScene locked={!!lock || touch} />
+        <Hud tl="Module 06 · High-gain antenna" tr={<><b ref={status}>Searching</b>{lock && <> · {lock}</>}</>}
+          bl={<span className="morse" aria-hidden="true">{HELLO.map(([c, m], i) => <span key={i} ref={(el) => { letters.current[i] = el; }}><b>{c}</b><i>{m}</i></span>)}</span>}
+          br={lock || touch ? "Keying HELLO to Earth" : "It follows your cursor"} />
       </div>
       <div className="uplink-side">
-        <div className="uplink-status" aria-live="polite">{lock ? <>Locked on <b>{lock}</b></> : <>Pick a channel to lock the beam</>}</div>
+        <div className="uplink-status" aria-live="polite">{lock ? <>Link to Earth via <b>{lock}</b></> : <>Pick a channel to point the dish home</>}</div>
         <ul className="channels">
           {channels.map((c) => (
             <li key={c.label}>

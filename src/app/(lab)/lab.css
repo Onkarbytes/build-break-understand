@@ -258,3 +258,11 @@ html.fly-blue, html.fly-blue body { background: var(--signal); }
 @media (prefers-reduced-motion: reduce) { .stage3d { transition: none; } .stage-frame::before { animation: none; } }
 .uplink-status { font: 400 12px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--graphite); }
 .uplink-status b { color: var(--signal-text); font-weight: 500; }
+.labfoot-soc { display: flex; gap: 22px; flex-wrap: wrap; }
+.morse { display: flex; gap: 14px; align-items: flex-end; }
+.morse span { display: flex; flex-direction: column; align-items: center; gap: 4px; transition: color .15s, opacity .3s; opacity: .45; }
+.morse b { font: 500 15px/1 var(--display, inherit); letter-spacing: .04em; color: var(--bone); }
+.morse i { font: 400 11px/1 var(--mono); font-style: normal; letter-spacing: .18em; color: var(--graphite); }
+.morse span[data-s="sent"] { opacity: .8; }
+.morse span[data-s="on"] { opacity: 1; }
+.morse span[data-s="on"] b, .morse span[data-s="on"] i { color: var(--signal-text); text-shadow: 0 0 12px rgba(106, 157, 255, .8); }

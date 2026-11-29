@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
 import { S } from "./state";
+import { SOCIALS } from "@/lib/socials";
 
 /*
  * Everything below the probe sequence. Scroll-driven, no animation library:
@@ -308,7 +309,7 @@ export default function After({ onContact }: { onContact: () => void }) {
           <button type="button" className="hello" data-magnetic onClick={onContact}>
             <span>Say hello</span><i aria-hidden="true">↗</i>
           </button>
-          <a className="lnk" href="https://github.com/Onkarbytes" target="_blank" rel="noreferrer">GitHub ↗</a>
+          {SOCIALS.map((x) => <a key={x.label} className="lnk" href={x.href} target="_blank" rel="noreferrer">{x.label} ↗</a>)}
         </div>
         <div className="signoff-meta">
           <span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span>
