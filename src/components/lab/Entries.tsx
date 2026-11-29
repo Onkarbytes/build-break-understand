@@ -50,6 +50,10 @@ export function EntryArticle({ e, back }: { e: Entry; back: { href: string; labe
         <h1>{e.title}</h1>
         {e.summary && <p className="entry-sum">{e.summary}</p>}
       </header>
+      {e.cover && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <figure className="entry-cover"><img src={e.cover} alt="" /></figure>
+      )}
       <div className="entry-grid">
         <aside className="entry-meta">
           {e.discipline && <dl><dt>Discipline</dt><dd>{e.discipline}</dd></dl>}

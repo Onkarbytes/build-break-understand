@@ -7,7 +7,7 @@ An independent engineering journey. This is the BBU website, rebuilt from scratc
 - **Next.js 16** (App Router) + **TypeScript**
 - **React Three Fiber** + **three.js** for the 3D landing; **drei** is installed for upcoming work
 - **@react-three/postprocessing** for bloom, vignette and the impact jolt
-- **marked** turns the Markdown in `content/` into the project, research and journal pages; **Keystatic** is the editor at `/keystatic`
+- **marked** turns the Markdown in `content/` into the project, research and journal pages; **BBU Studio** (`/studio`, Tiptap editor) writes them
 - **Lenis** for smooth scrolling
 - No backend yet. Publishing comes later.
 
@@ -60,17 +60,17 @@ Every module page renders the same solid parts as the landing (`src/lib/probePar
 
 ## Posting (projects, research notes, journal entries)
 
-Posts are Markdown files in `content/projects/`, `content/research/` and `content/journal/`. Write them in the editor:
+Posts are Markdown files in `content/projects/`, `content/research/` and `content/journal/`. Write them in **BBU Studio**:
 
-1. `npm run dev`, then open http://localhost:3000/keystatic.
-2. Pick a section, fill in the fields and write. Images you drop in are saved to `public/posts/`.
-3. Untick **Draft** when it's ready (drafts never appear in production builds), save, then commit and push.
+1. `npm run dev`, then open http://localhost:3000/studio.
+2. **Overview** shows drafts in progress and each section. **Posts** lists everything, with search, filters and sorting. **Media** holds images (saved to `public/posts/`).
+3. **New post** creates a draft. The editor autosaves. Type `/` for headings, lists, code, images and video, or paste a YouTube or Instagram link to embed it. Drop or paste images straight in. **Side by side** shows the real post page next to the editor.
+4. The settings panel holds the date, address, status and discipline, tags, cover image, featured video, links, and a link-preview card.
+5. **Publish** sets `draft: false`. Drafts never appear in production builds. Then commit and push.
 
-A YouTube or Instagram link on its own line becomes a click-to-load embed, and the **Featured video** field puts one at the top. Every post ends with a "Challenge this" strip that links to where people can respond (the post's YouTube/Instagram/GitHub, or BBU's channels). There are no on-site comments yet. The RSS feed is at `/feed.xml`: set `NEXT_PUBLIC_SITE_URL` to the live address so its links are absolute. Writing by hand still works: copy a file from `content/_templates/`. See `content/README.md`.
+Every post ends with a "Challenge this" strip linking to where people can respond (the post's YouTube, Instagram or GitHub, or BBU's channels). There are no on-site comments yet. The RSS feed is at `/feed.xml`: set `NEXT_PUBLIC_SITE_URL` to the live address so its links are absolute. Writing by hand still works: copy a file from `content/_templates/`. See `content/README.md`.
 
-The editor is configured in `keystatic.config.ts`. In local mode it only exists under `npm run dev`. Production builds return 404 for `/keystatic` and `/api/keystatic`, so the live site never writes files.
-
-**Posting from anywhere (later, once the repo is on GitHub and the site runs on Cloudflare Workers):** set `NEXT_PUBLIC_KEYSTATIC_REPO=Onkarbytes/<repo>` and open `/keystatic` on the dev server once. Keystatic walks you through creating a GitHub App and writes `KEYSTATIC_GITHUB_CLIENT_ID`, `KEYSTATIC_GITHUB_CLIENT_SECRET`, `KEYSTATIC_SECRET` and `NEXT_PUBLIC_KEYSTATIC_GITHUB_APP_SLUG` to `.env`. Add the same values as Worker secrets/vars, and saving on the live `/keystatic` commits to GitHub, which triggers a rebuild. This needs the Workers deployment, because a fully static export has no server for `/api/keystatic`.
+Studio code lives in `src/app/studio`, `src/app/api/studio`, `src/components/studio` and `src/lib/studio`. It only runs under `npm run dev`. Production builds return 404 for `/studio` and `/api/studio`, so the live site never writes files. Posting from the live site later means swapping `src/lib/studio/store.ts` for a GitHub-backed version behind Cloudflare Access.
 
 ## Brand
 

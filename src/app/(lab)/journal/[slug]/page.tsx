@@ -10,7 +10,7 @@ export function generateStaticParams() {
 }
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const e = getEntry("journal", (await params).slug);
-  return e ? { title: `${e.title} · Journal · BBU`, description: e.summary } : {};
+  return e ? { title: `${e.title} · Journal · BBU`, description: e.summary, openGraph: { title: e.title, description: e.summary, images: e.cover ? [e.cover] : undefined } } : {};
 }
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const e = getEntry("journal", (await params).slug);

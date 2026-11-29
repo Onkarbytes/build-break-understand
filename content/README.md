@@ -10,15 +10,15 @@ content/journal/what-happened.md
 
 ## Writing a post
 
-**The easy way:** run `npm run dev` and open http://localhost:3000/keystatic. Pick Journal, Projects or
-Research, fill in the fields, write, and save. Keystatic writes the Markdown file here for you, and images you
-drop in go to `public/posts/`. Commit and push the new files to publish.
+**The easy way:** run `npm run dev` and open http://localhost:3000/studio. Click **New post**, pick a section,
+and write. Studio autosaves the Markdown file here for you, and images go to `public/posts/`. Press **Publish**,
+then commit and push the new files.
 
 **By hand:** copy the matching file from `_templates/` into the right folder and edit it.
 
 - New posts start as `draft: true`. Drafts show under `npm run dev` but are left out of production builds.
-  Untick "Draft" (or set `draft: false`) to publish.
-- Paste a YouTube or Instagram link **on its own line** to embed it. The `video` field puts one at the top.
+  Press Publish in Studio (or set `draft: false`) to publish.
+- Paste a YouTube or Instagram link **on its own line** to embed it. The `video` field puts one at the top, and `cover` sets a cover image.
   Embeds load only when the reader clicks them.
 - Files and folders starting with `_` or `.` are ignored.
 
