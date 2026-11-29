@@ -4,11 +4,12 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { BRAND } from "@/lib/brand";
-import { INTRO_R0, introPose } from "@/lib/intro";
+import { INTRO_R0, introPose, SUN_INTRO } from "@/lib/intro";
 import { PLANET_RADIUS } from "@/lib/planet";
 import { TAU } from "@/lib/random";
 import { angularSpeed, BASES, CRAFT, craftAngle, craftLocal } from "@/lib/traffic";
 import { S } from "../state";
+import { nearFade } from "./nearFade";
 
 const Y = new THREE.Vector3(0, 1, 0);
 const TRAIL = 48;
@@ -133,11 +134,20 @@ function AscentClouds() {
     for (const portrait of [false, true]) {
       const pose = introPose(portrait), side = new THREE.Vector3().crossVectors(pose.t, pose.n0).normalize();
       const at = pose.n0.clone().addScaledVector(pose.t, 0.12).normalize().lerp(pose.nF, 0.055).normalize();
-      for (let i = 0; out.filter((o) => o.portrait === portrait).length < 22 && i < 400; i++) {
-        const along = -3 + Math.random() * 18, lat = (Math.random() - 0.5) * 16;
-        if (Math.abs(lat) < 2.6 && along < 8) continue; // leave a gap for the camera
+      // the deck sits over the climb point and behind it, not ahead: the ground pass looks out toward an open
+      // sunrise, and the camera rises through the deck (puffs near the lens fade out, see nearFade)
+      for (let i = 0; out.filter((o) => o.portrait === portrait).length < 30 && i < 600; i++) {
+        const along = -10 + Math.random() * 15, lat = (Math.random() - 0.5) * 22;
+        if (Math.abs(lat) < 1.6 && Math.abs(along) < 1.6) continue; // a small hole right on the camera's path
         const shell = PLANET_RADIUS * (1.185 + Math.random() * 0.035);
         const p = at.clone().multiplyScalar(shell).addScaledVector(pose.t, along).addScaledVector(side, lat);
+        // keep a clear window to the sun from every point of the ground pass (on a tall phone lens a puff
+        // sat right across it)
+        const blocksSun = [0, 0.5, 1].some((k) => {
+          const cam = pose.n0.clone().addScaledVector(pose.t, 0.12 * k).normalize().multiplyScalar(INTRO_R0);
+          return p.clone().sub(cam).normalize().angleTo(SUN_INTRO) < 0.42;
+        });
+        if (blocksSun) continue;
         const cs = 1 + Math.random() * 1.3;
         out.push({ p, s: new THREE.Vector3(cs * 1.4, cs * 0.6, cs), portrait });
       }
@@ -160,7 +170,7 @@ function AscentClouds() {
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, local.length]} frustumCulled={false}>
       <icosahedronGeometry args={[1, 1]} />
-      <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} />
+      <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} onBeforeCompile={nearFade} />
     </instancedMesh>
   );
 }

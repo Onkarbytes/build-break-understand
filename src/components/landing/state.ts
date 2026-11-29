@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { IntroAudio } from "@/lib/introAudio";
 
 export interface LabelRefs { el: HTMLButtonElement | null; line: SVGLineElement | null; dot: SVGCircleElement | null; }
 
@@ -18,6 +19,10 @@ export const S = {
   simT: 0,
   reduced: false,
   booted: false,
+  /** Set once the scene has been rendered once offscreen (programs compiled, buffers uploaded); the preloader waits for it. */
+  warm: false,
+  /** performance.now() when the 3D scene mounted (0 = not yet). */
+  sceneAt: 0,
   portrait: false,
   mouse: { nx: 0, ny: 0, inside: false },
   pointer: { x: -100, y: -100 },
@@ -48,6 +53,10 @@ export const S = {
   intro: 1,
   introRate: 1 / 8.5,
   introEnd: null as null | (() => void),
+  /** Word cues shown so far (0 none, 1 Build, 2 Break, 3 Understand), seconds since the cloud punch (-1 = not yet), and the optional sound bed. */
+  introBeat: 0,
+  introPunch: -1,
+  audio: null as null | IntroAudio,
   /** Craft being inspected (-1 = none), the last one inspected (for the ease back), and how far the camera has moved in. */
   sel: -1,
   focusIdx: -1,

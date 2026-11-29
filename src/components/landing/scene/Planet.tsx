@@ -4,9 +4,10 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { buildTerrain, heightAt, placeCityLights, ORBIT_RADIUS, ORBIT_U, ORBIT_V, PLANET_RADIUS, placeClouds, placeTrees, radiusAt } from "@/lib/planet";
-import { TAU } from "@/lib/random";
+import { clamp01, smooth, TAU } from "@/lib/random";
 import { BRAND } from "@/lib/brand";
 import { S } from "../state";
+import { nearFade } from "./nearFade";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -164,6 +165,11 @@ export default function Planet() {
     if (spinner.current) { spinner.current.rotation.y = S.spin.y; spinner.current.rotation.x = S.spin.x; }
     if (clouds.current) clouds.current.rotation.y += Math.min(dt, 1 / 30) * 0.012;
     atmoMat.uniforms.uGlow.value = 0.95 - 0.25 * z;
+    // opening shot: a broader, softer sun glint on the water (the sharp one bloomed into a white blob at dawn)
+    const soft = S.introOn ? 1 - smooth(clamp01((S.intro - 0.35) / 0.4)) : 0;
+    ocean.roughness = 0.3 + 0.24 * soft;
+    ocean.clearcoat = Math.max(0.01, 0.25 * (1 - soft)); // never 0: crossing 0 recompiles the program
+    ocean.specularIntensity = 0.45 - 0.2 * soft;
     (ringObj.material as THREE.LineDashedMaterial).opacity = 0.35 * (1 - z);
 
     // uplink: line of sight from the ground station to the probe at the origin
@@ -198,7 +204,7 @@ export default function Planet() {
           <group ref={clouds}>
             <instancedMesh ref={puffs} args={[undefined, undefined, cloudData.length]}>
               <icosahedronGeometry args={[1, 1]} />
-              <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} />
+              <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} onBeforeCompile={nearFade} />
             </instancedMesh>
           </group>
           <group ref={station} position={stationPose.p} quaternion={stationPose.q} onClick={knock}>

@@ -3,7 +3,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
-import { INTRO_R0, introCurve, introPose, SUN_INTRO } from "@/lib/intro";
+import { CUE_BUILD, CUE_UNDERSTAND, INTRO_R0, INTRO_T, introAltKm, introCurve, introFov, introPose, introSpin, PUNCH_R, SUN_INTRO } from "@/lib/intro";
 import { orbitOffset, PLANET_RADIUS } from "@/lib/planet";
 import { CRAFT, craftWorld } from "@/lib/traffic";
 import { clamp01, smooth, TAU } from "@/lib/random";
@@ -41,9 +41,9 @@ const HINTS = ["Drag the planet · scroll to dive in", "Keep scrolling", "Swipe 
 
 /** Owns scroll progress, the orbit, the camera move, lighting and the DOM copy/HUD. */
 export default function Director() {
-  const { camera, scene } = useThree();
-  // ?debug exposes the frame state and scene on window for inspection from devtools
-  if (typeof window !== "undefined" && window.location.search.includes("debug")) Object.assign(window, { __bbu: { S, scene, camera } });
+  const { camera, scene, gl } = useThree();
+  // ?debug exposes the frame state, scene and renderer on window for inspection from devtools
+  if (typeof window !== "undefined" && window.location.search.includes("debug")) Object.assign(window, { __bbu: { S, scene, camera, gl } });
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const amb = useRef<THREE.AmbientLight>(null);
@@ -51,7 +51,7 @@ export default function Director() {
   const look = useRef(new THREE.Vector3());
   const lk = useRef(new THREE.Vector3());
   const fps = useRef({ acc: 0, n: 0 });
-  const v = useRef({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3() });
+  const v = useRef({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), e: new THREE.Vector3() });
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 1 / 30);
@@ -73,7 +73,8 @@ export default function Director() {
     S.zoom = zr < 0.5 ? 4 * zr * zr * zr : 1 - Math.pow(-2 * zr + 2, 3) / 2;
 
     const portrait = window.innerWidth < window.innerHeight;
-    if (portrait !== S.portrait || cam.fov !== (portrait ? 62 : 38)) { S.portrait = portrait; cam.fov = portrait ? 62 : 38; cam.updateProjectionMatrix(); }
+    S.portrait = portrait;
+    let fov = portrait ? 62 : 38;
 
     // orbit: the probe stays at the origin and the world moves around it
     if (zr === 0) S.orbitT += dt * 0.12 * (S.reduced ? 0 : 1);
@@ -82,7 +83,9 @@ export default function Director() {
     orbitOffset(theta, S.planetPos).negate();
 
     // planet spin with drag inertia
-    if (!S.drag.on) { S.drag.vy += (0.0015 - S.drag.vy) * Math.min(1, dt * 0.8); S.spin.y += S.drag.vy * (S.reduced ? 0 : 1); }
+    // the opening shot holds the planet on the coastline it was framed for
+    if (S.introOn) { S.spin.y = introSpin(portrait); S.drag.vy = 0.0015; }
+    else if (!S.drag.on) { S.drag.vy += (0.0015 - S.drag.vy) * Math.min(1, dt * 0.8); S.spin.y += S.drag.vy * (S.reduced ? 0 : 1); }
     S.spin.x += (S.drag.rx - S.spin.x) * Math.min(1, dt * 3);
 
     // camera: establishing shot on the planet, blended into the probe keyframes
@@ -118,31 +121,60 @@ export default function Director() {
       look.current.lerp(t.a.addScaledVector(side, -2.2), f);
     }
 
-    // opening shot: from just above the ground at dawn, up through the clouds, back to the establishing view
+    /*
+     * Opening shot, in three beats that put the hero line together word by word:
+     * Build: a low pass over the coast at dawn on a wide lens, sun high in frame, birds crossing.
+     * Break: a hard climb that punches through the cloud deck (fog flash, chromatic kick, sub hit).
+     * Understand: a long decelerating pull-back that swings around the planet, keeps it in frame, and
+     * eases onto the establishing composition (planet right, copy left) the scroll scene starts from.
+     */
     cam.up.copy(Y);
     if (S.introOn) {
       // wall-clock pace (not the capped sim step), so a slow device still gets an 8.5 s shot
-      S.intro = Math.min(1, S.intro + Math.min(rawDt, 0.1) * S.introRate);
+      const step = Math.min(rawDt, 0.1);
+      S.intro = Math.min(1, S.intro + step * S.introRate);
       const u = S.intro, pose = portrait ? POSE.port : POSE.land, c = introCurve(u);
       const off = t.a.copy(cam.position).sub(S.planetPos), rF = off.length();
       off.normalize();
-      // a short low pass toward the sunrise before the climb
-      const dir = t.b.copy(pose.n0).addScaledVector(pose.t, 0.16 * smooth(clamp01(u / 0.4))).normalize().lerp(off, c.dir).normalize();
+      // drift along the coast toward the sunrise, then swing out to the establishing direction
+      const dir = t.b.copy(pose.n0).addScaledVector(pose.t, 0.12 * Math.min(1, u / 0.34)).normalize().lerp(off, c.dir).normalize();
       const r = INTRO_R0 * Math.pow(rF / INTRO_R0, c.e);
       cam.position.copy(S.planetPos).addScaledVector(dir, r);
-      // look toward the sunrise along the ground, keeping the horizon in frame as it drops away (it sits a
-      // little above centre at the start, then the limb sinks low as the camera climbs), then turn to the
-      // establishing target
+      // ground pass: look along the ground at the sunrise with the horizon in the lower third of the wide
+      // lens; then look back at the planet, and finally ease onto the establishing target
       const tc = t.c.copy(SUN_INTRO).addScaledVector(dir, -SUN_INTRO.dot(dir)).normalize();
-      const dip = Math.acos(Math.min(1, (PLANET_RADIUS * 1.03) / r)) + 0.06 - 0.26 * c.e;
+      const dip = Math.acos(Math.min(1, (PLANET_RADIUS * 1.03) / r)) * (portrait ? 0.42 : 0.5);
       t.d.copy(tc).multiplyScalar(Math.cos(dip)).addScaledVector(dir, -Math.sin(dip));
-      look.current.copy(cam.position).addScaledVector(t.d, 80).lerp(lk.current, c.look);
+      const ground = t.e.copy(cam.position).addScaledVector(t.d, 80);
+      look.current.copy(S.planetPos).lerp(lk.current, c.look).lerp(ground, c.horizon);
       cam.up.copy(dir).lerp(Y, c.up).normalize();
+      fov += (introFov(portrait) - fov) * c.fov;
+
+      // Break: the first frame above the cloud deck
+      if (S.introPunch < 0 && r > PUNCH_R) { S.introPunch = 0; S.impact = Math.max(S.impact, 0.9); }
+      else if (S.introPunch >= 0) S.introPunch += step;
+      const beat = u >= CUE_UNDERSTAND ? 3 : S.introPunch >= 0 ? 2 : u >= CUE_BUILD ? 1 : 0;
+      if (beat > S.introBeat) {
+        S.introBeat = beat;
+        if (d.c0) d.c0.dataset.beat = String(beat);
+        S.audio?.hit(beat - 1);
+      }
+      // fog flash: a fast white-out as the camera breaks through, then a slower clear
+      const fp = S.introPunch;
+      op(d.fog, fp < 0 ? 0 : 0.82 * (fp < 0.07 ? fp / 0.07 : Math.exp(-(fp - 0.07) * 4.5)));
+      S.audio?.update(clamp01((u - 0.2) / 0.25) * (1 - smooth(clamp01((u - 0.5) / 0.4))), u);
+
+      // telemetry: mission clock (shot time, so a skip runs it fast) and altitude, scene scaled to Earth
+      const clock = u * INTRO_T, alt = Math.round(introAltKm(r));
+      if (d.tclock) d.tclock.textContent = `T+00:${String(Math.floor(clock)).padStart(2, "0")}.${String(Math.floor((clock % 1) * 100)).padStart(2, "0")}`;
+      if (d.talt) d.talt.textContent = alt.toLocaleString("en-US");
+
       const lb = Math.min(1, u / 0.03, (1 - u) / 0.1);
       if (d.intro) d.intro.style.setProperty("--lb", lb.toFixed(3));
-      for (let i = 0; i < 3; i++) op(d[`ic${i}`], [win(u, 0.05, 0.3, 0.05), win(u, 0.36, 0.6, 0.05), win(u, 0.66, 0.88, 0.05)][i]);
+      for (let i = 0; i < 3; i++) op(d[`ic${i}`], [win(u, 0.04, 0.3, 0.04), win(u, 0.34, 0.62, 0.04), win(u, 0.66, 0.9, 0.04)][i]);
       if (u >= 1) { S.introOn = false; S.introEnd?.(); }
     }
+    if (Math.abs(cam.fov - fov) > 1e-3) { cam.fov = fov; cam.updateProjectionMatrix(); }
     cam.lookAt(look.current);
     cam.updateMatrixWorld();
 
@@ -155,12 +187,12 @@ export default function Director() {
     if (key.current) key.current.intensity = 650 * z;
 
     // copy + HUD
-    const heroIn = (S.introOn ? clamp01((S.intro - 0.9) / 0.1) : 1) * (1 - S.focus);
-    const vis = [Math.max(0, 1 - p / 0.035) * heroIn, win(p, 0.16, 0.36), win(p, 0.42, 0.66), win(p, 0.7, 0.8)];
+    // during the opening shot the hero stays up and its words are revealed one cue at a time (data-beat)
+    const vis = [Math.max(0, 1 - p / 0.035) * (1 - S.focus), win(p, 0.16, 0.36), win(p, 0.42, 0.66), win(p, 0.7, 0.8)];
     vis.forEach((v, i) => {
       const el = d[`c${i}`]; op(el, v);
       // split-text reveal: lines rise in when the act starts, and reset once it is gone
-      if (el && (i > 0 || S.booted)) { if (v > 0.15) el.classList.add("in"); else if (v === 0) el.classList.remove("in"); }
+      if (el && (i > 0 || (S.booted && !S.introOn))) { if (v > 0.15) el.classList.add("in"); else if (v === 0) el.classList.remove("in"); }
     });
     S.cursorHint = S.hoverCraft >= 0 && S.phase === 0 ? "Inspect" : S.phase === 0 && p < 0.05 ? "Drag" : S.phase === 2 ? "Strike" : "";
     if (d.asm) d.asm.textContent = String(Math.round(S.build * 100));
