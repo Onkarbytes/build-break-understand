@@ -37,6 +37,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M12 10v4H2V4h4" /></svg>
               <span>Open the site</span>
             </a>
+            <button type="button" className="st-nav" onClick={async () => { await fetch("/api/studio/session", { method: "DELETE" }); window.location.assign("/studio/login"); }}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2H2.5v12H6M10.5 5 14 8l-3.5 3M14 8H6" /></svg>
+              <span>Sign out</span>
+            </button>
             <p className="st-where"><i aria-hidden="true" />Saving to files on this computer</p>
           </div>
         </aside>

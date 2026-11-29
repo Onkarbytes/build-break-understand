@@ -62,13 +62,16 @@ Every module page renders the same solid parts as the landing (`src/lib/probePar
 
 Posts are Markdown files in `content/projects/`, `content/research/` and `content/journal/`. Write them in **BBU Studio**:
 
-1. `npm run dev`, then open http://localhost:3000/studio.
-2. **Overview** shows drafts in progress and each section. **Posts** lists everything, with search, filters and sorting. **Media** holds images (saved to `public/posts/`).
-3. **New post** creates a draft. The editor autosaves. Type `/` for headings, lists, code, images and video, or paste a YouTube or Instagram link to embed it. Drop or paste images straight in. **Side by side** shows the real post page next to the editor.
-4. The settings panel holds the date, address, status and discipline, tags, cover image, featured video, links, and a link-preview card.
-5. **Publish** sets `draft: false`. Drafts never appear in production builds. Then commit and push.
+1. Once: copy `.env.example` to `.env.local` and set `STUDIO_PASSWORD` (10+ characters). Git never commits `.env.local`.
+2. `npm run dev`, then open http://localhost:3000/studio and sign in.
+3. **Overview** shows drafts in progress and each section. **Posts** lists everything, with search, filters and sorting. **Media** holds images (saved to `public/posts/`).
+4. **New post** creates a draft. The editor autosaves. Type `/` for headings, lists, code, images and video, or paste a YouTube or Instagram link to embed it. Drop or paste images straight in. **Side by side** shows the real post page next to the editor.
+5. The settings panel holds the date, address, status and discipline, tags, cover image, featured video, links, and a link-preview card.
+6. **Publish** sets `draft: false`. Drafts never appear in production builds. Then commit and push.
 
 Every post ends with a "Challenge this" strip linking to where people can respond (the post's YouTube, Instagram or GitHub, or BBU's channels). There are no on-site comments yet. The RSS feed is at `/feed.xml`: set `NEXT_PUBLIC_SITE_URL` to the live address so its links are absolute. Writing by hand still works: copy a file from `content/_templates/`. See `content/README.md`.
+
+**Security:** Studio pages and every `/api/studio` call need a signed-in session: an HttpOnly, SameSite=Strict cookie signed with HMAC, which lasts 14 days. Changing `STUDIO_PASSWORD` (or `STUDIO_SECRET`) signs everyone out. Five wrong passwords lock sign-in for 5 minutes, and cross-site writes are refused. `npm run dev` also listens on your local network, which is why the password matters even at home. Once Studio runs on the live site, put Cloudflare Access (free for up to 50 users) in front of `/studio*` and `/api/studio*` as the outer lock.
 
 Studio code lives in `src/app/studio`, `src/app/api/studio`, `src/components/studio` and `src/lib/studio`. It only runs under `npm run dev`. Production builds return 404 for `/studio` and `/api/studio`, so the live site never writes files. Posting from the live site later means swapping `src/lib/studio/store.ts` for a GitHub-backed version behind Cloudflare Access.
 
