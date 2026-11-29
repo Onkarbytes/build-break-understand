@@ -142,6 +142,16 @@ export default function Planet() {
   }, [treeData, cloudData]);
 
   const tmp = useMemo(() => ({ w: new THREE.Vector3(), n: new THREE.Vector3(), d: new THREE.Vector3() }), []);
+  // easter egg: knock on the ground station five times
+  const knocks = useRef<number[]>([]);
+  const knock = (e: { delta: number; stopPropagation: () => void }) => {
+    if (e.delta > 6 || S.prog > 0.03 || S.introOn) return;
+    e.stopPropagation();
+    const now = performance.now();
+    knocks.current = [...knocks.current.filter((k) => now - k < 3000), now];
+    S.uplinkBurst = 1;
+    if (knocks.current.length >= 5) { knocks.current = []; S.egg("station"); }
+  };
 
   useFrame(({ gl }, dt) => {
     const z = S.zoom;
@@ -163,8 +173,10 @@ export default function Planet() {
       const los = tmp.n.dot(tmp.d.copy(tmp.w).negate().normalize()) > 0.05;
       const pos = link.geometry.attributes.position as THREE.BufferAttribute;
       pos.setXYZ(0, tmp.w.x, tmp.w.y, tmp.w.z); pos.needsUpdate = true;
-      (link.material as THREE.LineBasicMaterial).opacity = los ? (0.5 + 0.4 * Math.sin(S.simT * 6)) * (1 - z) : 0;
-      if (S.dom.link) S.dom.link.textContent = los ? "locked" : "no line of sight";
+      S.uplinkBurst = Math.max(0, S.uplinkBurst - Math.min(dt, 1 / 30) * 1.5);
+      (link.material as THREE.LineBasicMaterial).opacity = los ? Math.min(1, (0.5 + 0.4 * Math.sin(S.simT * 6)) * (1 - z) + S.uplinkBurst) : 0;
+      const label = S.uplinkBurst > 0.02 ? "ping" : los ? "locked" : "no line of sight";
+      if (S.dom.link && S.dom.link.textContent !== label) S.dom.link.textContent = label;
     }
   });
 
@@ -189,10 +201,11 @@ export default function Planet() {
               <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} />
             </instancedMesh>
           </group>
-          <group ref={station} position={stationPose.p} quaternion={stationPose.q}>
+          <group ref={station} position={stationPose.p} quaternion={stationPose.q} onClick={knock}>
             <mesh position={[0, 0.4, 0]}><boxGeometry args={[1.6, 0.8, 1.6]} /><meshStandardMaterial color={0xe9e7e0} flatShading roughness={0.6} /></mesh>
             <mesh position={[0, 1.4, 0]} rotation={[Math.PI, 0, 0]}><coneGeometry args={[1.1, 0.6, 10, 1, true]} /><meshStandardMaterial color={0xe9e7e0} flatShading roughness={0.6} side={THREE.DoubleSide} /></mesh>
             <mesh position={[0, 2.1, 0]}><sphereGeometry args={[0.35, 10, 8]} /><meshBasicMaterial color={BRAND.signal} /></mesh>
+            <mesh position={[0, 1.2, 0]}><sphereGeometry args={[3, 8, 6]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} /></mesh>
           </group>
         </group>
       </group>

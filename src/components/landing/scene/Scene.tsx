@@ -7,6 +7,7 @@ import ProbeModel from "./ProbeModel";
 import ProbeParticles from "./ProbeParticles";
 import Stars from "./Stars";
 import Studio from "./Studio";
+import Traffic from "./Traffic";
 
 /** Mount order matters: the Director's frame callback runs first and sets up the frame state. */
 export default function Scene() {
@@ -16,6 +17,7 @@ export default function Scene() {
       <Studio />
       <Stars />
       <Planet />
+      <Traffic />
       <ProbeModel />
       <ProbeParticles />
       <Effects />

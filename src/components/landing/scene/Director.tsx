@@ -3,7 +3,9 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
-import { orbitOffset } from "@/lib/planet";
+import { INTRO_R0, introCurve, introPose, SUN_INTRO } from "@/lib/intro";
+import { orbitOffset, PLANET_RADIUS } from "@/lib/planet";
+import { CRAFT, craftWorld } from "@/lib/traffic";
 import { clamp01, smooth, TAU } from "@/lib/random";
 import { S } from "../state";
 
@@ -31,9 +33,10 @@ function camAt(p: number): Key {
  * horizon: the probe is backlit, dawn lights the horizon band, and the near side is night with city lights.
  * (Picked by raycasting the parked camera's view of the planet; re-check with ?debug if the framing changes.)
  */
-const SUN_INTRO = new THREE.Vector3(-270, 165, 225).normalize();
 const SUN_PARKED = new THREE.Vector3(-0.3, 0.1, -0.95).normalize();
 const win = (p: number, a: number, b: number, f = 0.03) => Math.max(0, Math.min(1, (p - a) / f, (b - p) / f));
+const Y = new THREE.Vector3(0, 1, 0);
+const POSE = { land: introPose(false), port: introPose(true) };
 const HINTS = ["Drag the planet · scroll to dive in", "Keep scrolling", "Swipe to push · click to strike", "Pick a module"];
 
 /** Owns scroll progress, the orbit, the camera move, lighting and the DOM copy/HUD. */
@@ -48,11 +51,13 @@ export default function Director() {
   const look = useRef(new THREE.Vector3());
   const lk = useRef(new THREE.Vector3());
   const fps = useRef({ acc: 0, n: 0 });
+  const v = useRef({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3() });
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 1 / 30);
     const cam = camera as THREE.PerspectiveCamera;
     const d = S.dom;
+    const op = (el: HTMLElement | null | undefined, o: number) => { if (el) el.style.opacity = String(o); };
     S.simT += S.reduced ? 0 : dt;
     fps.current.acc += dt; fps.current.n++;
     if (fps.current.acc > 0.5) { if (d.fps) d.fps.textContent = String(Math.round(fps.current.n / fps.current.acc)); fps.current.acc = 0; fps.current.n = 0; }
@@ -98,6 +103,46 @@ export default function Director() {
       look.current.lerp(a, Math.min(1, f * 1.6));
       cam.position.lerp(a, f * 0.86);
     }
+    const t = v.current;
+
+    // inspecting a craft (establishing view only): ease in beside it with the planet curving away behind
+    const want = S.sel >= 0 && S.prog < 0.02 && !S.introOn ? 1 : 0;
+    S.focus += (want - S.focus) * (S.reduced ? 1 : Math.min(1, dt * 2.4));
+    if (S.focus < 0.001) S.focus = 0;
+    if (S.focus > 0 && S.focusIdx >= 0) {
+      const f = smooth(S.focus), o = craftWorld(S.focusIdx, S.simT, S.planetPos, t.a);
+      const n = t.b.copy(o).sub(S.planetPos).normalize(), side = t.c.crossVectors(n, Y).normalize();
+      const k = CRAFT[S.focusIdx].model === "station" ? 1.7 : 1;
+      t.d.copy(o).addScaledVector(n, 7 * k).addScaledVector(side, 9 * k).addScaledVector(Y, 2.5 * k);
+      cam.position.lerp(t.d, f);
+      look.current.lerp(t.a.addScaledVector(side, -2.2), f);
+    }
+
+    // opening shot: from just above the ground at dawn, up through the clouds, back to the establishing view
+    cam.up.copy(Y);
+    if (S.introOn) {
+      // wall-clock pace (not the capped sim step), so a slow device still gets an 8.5 s shot
+      S.intro = Math.min(1, S.intro + Math.min(rawDt, 0.1) * S.introRate);
+      const u = S.intro, pose = portrait ? POSE.port : POSE.land, c = introCurve(u);
+      const off = t.a.copy(cam.position).sub(S.planetPos), rF = off.length();
+      off.normalize();
+      // a short low pass toward the sunrise before the climb
+      const dir = t.b.copy(pose.n0).addScaledVector(pose.t, 0.16 * smooth(clamp01(u / 0.4))).normalize().lerp(off, c.dir).normalize();
+      const r = INTRO_R0 * Math.pow(rF / INTRO_R0, c.e);
+      cam.position.copy(S.planetPos).addScaledVector(dir, r);
+      // look toward the sunrise along the ground, keeping the horizon in frame as it drops away (it sits a
+      // little above centre at the start, then the limb sinks low as the camera climbs), then turn to the
+      // establishing target
+      const tc = t.c.copy(SUN_INTRO).addScaledVector(dir, -SUN_INTRO.dot(dir)).normalize();
+      const dip = Math.acos(Math.min(1, (PLANET_RADIUS * 1.03) / r)) + 0.06 - 0.26 * c.e;
+      t.d.copy(tc).multiplyScalar(Math.cos(dip)).addScaledVector(dir, -Math.sin(dip));
+      look.current.copy(cam.position).addScaledVector(t.d, 80).lerp(lk.current, c.look);
+      cam.up.copy(dir).lerp(Y, c.up).normalize();
+      const lb = Math.min(1, u / 0.03, (1 - u) / 0.1);
+      if (d.intro) d.intro.style.setProperty("--lb", lb.toFixed(3));
+      for (let i = 0; i < 3; i++) op(d[`ic${i}`], [win(u, 0.05, 0.3, 0.05), win(u, 0.36, 0.6, 0.05), win(u, 0.66, 0.88, 0.05)][i]);
+      if (u >= 1) { S.introOn = false; S.introEnd?.(); }
+    }
     cam.lookAt(look.current);
     cam.updateMatrixWorld();
 
@@ -110,14 +155,14 @@ export default function Director() {
     if (key.current) key.current.intensity = 650 * z;
 
     // copy + HUD
-    const op = (el: HTMLElement | null | undefined, v: number) => { if (el) el.style.opacity = String(v); };
-    const vis = [Math.max(0, 1 - p / 0.035), win(p, 0.16, 0.36), win(p, 0.42, 0.66), win(p, 0.7, 0.8)];
+    const heroIn = (S.introOn ? clamp01((S.intro - 0.9) / 0.1) : 1) * (1 - S.focus);
+    const vis = [Math.max(0, 1 - p / 0.035) * heroIn, win(p, 0.16, 0.36), win(p, 0.42, 0.66), win(p, 0.7, 0.8)];
     vis.forEach((v, i) => {
       const el = d[`c${i}`]; op(el, v);
       // split-text reveal: lines rise in when the act starts, and reset once it is gone
       if (el && (i > 0 || S.booted)) { if (v > 0.15) el.classList.add("in"); else if (v === 0) el.classList.remove("in"); }
     });
-    S.cursorHint = S.phase === 0 && p < 0.05 ? "Drag" : S.phase === 2 ? "Strike" : "";
+    S.cursorHint = S.hoverCraft >= 0 && S.phase === 0 ? "Inspect" : S.phase === 0 && p < 0.05 ? "Drag" : S.phase === 2 ? "Strike" : "";
     if (d.asm) d.asm.textContent = String(Math.round(S.build * 100));
     const acts = [S.build, clamp01((p - 0.38) / 0.3), clamp01((p - 0.68) / 0.32)];
     for (let i = 0; i < 3; i++) {

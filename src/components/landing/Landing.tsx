@@ -6,7 +6,9 @@ import { useRouter } from "next/navigation";
 import Lenis from "lenis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
+import { INTRO_SKIP_T, INTRO_T } from "@/lib/intro";
 import { MODULES } from "@/lib/probe";
+import { CRAFT, readout } from "@/lib/traffic";
 import { S } from "./state";
 import After from "./After";
 import Scene from "./scene/Scene";
@@ -25,6 +27,15 @@ const dprFor = (factor: number) => {
   return 1 + (cap - 1) * factor; // factor moves in steps of 0.5: 1x, halfway, cap
 };
 
+/** Easter eggs, and what finding each one says. */
+const EGGS: Record<string, string> = {
+  astronaut: "Found a lost astronaut. They're fine, they just like the view.",
+  station: "Uplink test received. Hello from the ground.",
+  blueprint: "Blueprint mode. Enter the code again to switch it off.",
+  spin: "Easy. It's the only planet in this scene.",
+};
+const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+
 /** One line of a split-text reveal. */
 function Ln({ children, as: Tag = "span", className }: { children: React.ReactNode; as?: "span" | "small"; className?: string }) {
   return <span className={`ln${className ? ` ${className}` : ""}`}><Tag>{children}</Tag></span>;
@@ -32,6 +43,9 @@ function Ln({ children, as: Tag = "span", className }: { children: React.ReactNo
 
 export default function Landing() {
   const [panel, setPanel] = useState<number | null>(null);
+  const [craft, setCraft] = useState<number | null>(null);
+  const [intro, setIntro] = useState(false);
+  const [toast, setToast] = useState<{ text: string; n: number; key: number } | null>(null);
   const [booted, setBooted] = useState(false);
   const [curtain, setCurtain] = useState(false);
   const bootRef = useRef<HTMLSpanElement>(null);
@@ -125,6 +139,7 @@ export default function Landing() {
       // open once the scroll has arrived at the exploded view (goToModule targets 0.95). A bare "> 0.9" also fired on
       // the first scroll event when coming up from the content below (progress reads 1 there), while the panel was
       // still hidden by body.past, so it opened early and focus could not move into it.
+      if (S.sel >= 0 && S.progTarget > 0.01) S.select(-1);
       if (S.pendingModule >= 0 && Math.abs(S.progTarget - 0.95) < 0.02) { setPanel(S.pendingModule); S.hover = S.pendingModule; S.pendingModule = -1; }
     };
     const move = (e: PointerEvent) => {
@@ -136,19 +151,25 @@ export default function Landing() {
         const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y;
         S.drag.x = e.clientX; S.drag.y = e.clientY;
         S.drag.vy = dx * 0.006;
+        if (Math.abs(S.drag.vy) > 0.32) S.egg("spin");
         S.spin.y += dx * 0.006;
         S.drag.rx = Math.max(-0.9, Math.min(0.9, S.drag.rx + dy * 0.004));
       }
     };
     const down = (e: PointerEvent) => {
-      if (S.past || (e.target as HTMLElement).closest("button, a, aside, nav, .after")) return;
+      if (S.past || S.introOn || (e.target as HTMLElement).closest("button, a, aside, nav, .after, .craft")) return;
       move(e);
       if (S.phase === 2) S.strike = true;
       else if (S.prog < 0.05) { S.drag.on = true; S.drag.x = e.clientX; S.drag.y = e.clientY; }
     };
     const up = () => { S.drag.on = false; };
     const leave = () => { S.mouse.inside = false; };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") closePanel(); };
+    let kon = 0;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { closePanel(); S.select(-1); }
+      kon = e.key === KONAMI[kon] || e.key.toLowerCase() === KONAMI[kon] ? kon + 1 : e.key === KONAMI[0] ? 1 : 0;
+      if (kon === KONAMI.length) { kon = 0; const on = document.body.classList.toggle("blueprint"); if (on) S.egg("blueprint"); }
+    };
     readScroll();
     window.addEventListener("scroll", readScroll, { passive: true });
     window.addEventListener("pointermove", move, { passive: true });
@@ -203,6 +224,74 @@ export default function Landing() {
     return () => { cancelAnimationFrame(raf); document.body.classList.remove("has-cursor"); };
   }, []);
 
+  /*
+   * Opening shot. Plays once per session, after the preloader, unless motion is reduced or the visitor is
+   * coming back to the orbit view. Any scroll, click or key (or the Skip button) fast-forwards it.
+   */
+  const startIntro = useCallback(() => {
+    let seen = false;
+    try { seen = sessionStorage.getItem("bbu:intro") === "1"; } catch { /* storage blocked */ }
+    const force = new URLSearchParams(window.location.search).has("intro");
+    if (S.reduced || atOrbit.current || (seen && !force)) return;
+    try { sessionStorage.setItem("bbu:intro", "1"); } catch { /* storage blocked */ }
+    S.intro = 0; S.introRate = 1 / INTRO_T; S.introOn = true;
+    window.scrollTo(0, 0);
+    lenisRef.current?.stop();
+    document.body.classList.add("intro");
+    setIntro(true);
+  }, []);
+  useEffect(() => {
+    S.introEnd = () => {
+      document.body.classList.remove("intro");
+      lenisRef.current?.start();
+      setIntro(false);
+    };
+    const skip = (e: Event) => {
+      if (!S.introOn) return;
+      if (e instanceof KeyboardEvent && (e.key === "Tab" || e.key === "Shift")) return;
+      S.introRate = Math.max(S.introRate, (1 - S.intro) / INTRO_SKIP_T);
+    };
+    const opts = { passive: true } as const;
+    window.addEventListener("wheel", skip, opts);
+    window.addEventListener("touchstart", skip, opts);
+    window.addEventListener("pointerdown", skip, opts);
+    window.addEventListener("keydown", skip);
+    return () => {
+      S.introEnd = null; S.introOn = false;
+      document.body.classList.remove("intro");
+      window.removeEventListener("wheel", skip);
+      window.removeEventListener("touchstart", skip);
+      window.removeEventListener("pointerdown", skip);
+      window.removeEventListener("keydown", skip);
+    };
+  }, []);
+
+  // crafts around the planet open a readout card; easter eggs report through a toast
+  useEffect(() => {
+    S.select = (i: number) => {
+      if (i >= 0) S.focusIdx = i;
+      S.sel = i;
+      setCraft(i >= 0 ? i : null);
+    };
+    let found: string[] = [];
+    try { found = JSON.parse(localStorage.getItem("bbu:eggs") ?? "[]"); } catch { /* storage blocked */ }
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    S.egg = (id: string) => {
+      const fresh = !found.includes(id);
+      if (fresh) { found = [...found, id]; try { localStorage.setItem("bbu:eggs", JSON.stringify(found)); } catch { /* storage blocked */ } }
+      // the spin egg would fire on every fast frame of a drag; only report it once per visit
+      if (!fresh && id === "spin") return;
+      setToast({ text: EGGS[id] ?? "", n: found.length, key: Date.now() });
+      if (hide) clearTimeout(hide);
+      hide = setTimeout(() => setToast(null), 5200);
+    };
+    console.log(
+      "%cBuild. Break. Understand.%c\nYou opened the console, so you're the kind of person this site is for.\nThere are %d easter eggs on this page. None of them are in here.",
+      "font: 700 18px 'Space Grotesk', sans-serif; color: #1F6BFF", "font: 12px 'IBM Plex Mono', monospace; color: inherit", Object.keys(EGGS).length,
+    );
+    return () => { if (hide) clearTimeout(hide); S.select = (i: number) => { S.sel = i; }; S.egg = () => {}; };
+  }, []);
+
   // preloader: draw the mark, count the particle field, then lift the curtain
   useEffect(() => {
     const t0 = performance.now(), dur = S.reduced || atOrbit.current ? 0 : 1600;
@@ -212,13 +301,14 @@ export default function Landing() {
       const t = Math.min(1, (performance.now() - t0) / Math.max(1, dur));
       if (bootRef.current) bootRef.current.textContent = Math.round(total * (1 - Math.pow(1 - t, 3))).toLocaleString("en-US");
       if (t < 1) raf = requestAnimationFrame(tick);
-      else { setCurtain(true); done = setTimeout(() => { setBooted(true); S.booted = true; S.dom.c0?.classList.add("in"); }, S.reduced || atOrbit.current ? 0 : 900); }
+      else { startIntro(); setCurtain(true); done = setTimeout(() => { setBooted(true); S.booted = true; S.dom.c0?.classList.add("in"); }, S.reduced || atOrbit.current ? 0 : 900); }
     };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); if (done) clearTimeout(done); };
-  }, []);
+  }, [startIntro]);
 
   const mod = panel === null ? null : MODULES[panel];
+  const cr = craft === null ? null : CRAFT[craft];
 
   return (
     <>
@@ -241,6 +331,7 @@ export default function Landing() {
         gl={{ antialias: false, powerPreference: "high-performance" }}
         camera={{ fov: 38, near: 0.1, far: 3000, position: [0, 0, 200] }}
         onCreated={({ gl }) => gl.setClearColor(0x111315, 1)}
+        onPointerMissed={(e) => { if (S.sel >= 0 && e.type === "click") S.select(-1); }}
         fallback={<div id="nogl">This site needs WebGL, which this browser has turned off.</div>}
         role="img"
         aria-label="A stylised planet you can spin with a probe in orbit. Scrolling dives in to a probe made of particles that is built, shattered by a debris strike and opened into a labelled diagram."
@@ -337,6 +428,33 @@ export default function Landing() {
         )}
       </aside>
 
+      {/* keyboard route to the crafts: hidden until focused */}
+      <ul className="craftkeys" aria-label="Craft around the planet">
+        {CRAFT.map((c, i) => (
+          <li key={c.name}><button type="button" onClick={() => { if (S.prog < 0.03) S.select(i); }}>Inspect {c.name}</button></li>
+        ))}
+      </ul>
+      <svg className="craftlead" aria-hidden="true" style={{ opacity: cr ? 1 : 0 }}>
+        <line ref={reg("craftLine") as unknown as React.Ref<SVGLineElement>} />
+        <circle r="4" ref={reg("craftDot") as unknown as React.Ref<SVGCircleElement>} />
+      </svg>
+      <aside className="craft" ref={reg("craft")} hidden={!cr} aria-live="polite" aria-labelledby={cr ? "craft-h" : undefined}>
+        {cr && (
+          <>
+            <span className="pn">{cr.kind}</span>
+            <h3 id="craft-h">{cr.name}</h3>
+            <dl>
+              {readout(cr).map(([k, val]) => (<div key={k}><dt>{k}</dt><dd>{val}</dd></div>))}
+            </dl>
+            <p>{cr.blurb}</p>
+            <div className="craft-row">
+              <span className="note">{cr.model === "plane" ? "Shown far above true height" : "Scene scaled to Earth"}</span>
+              <button type="button" onClick={() => S.select(-1)}>Close</button>
+            </div>
+          </>
+        )}
+      </aside>
+
       <After onContact={() => goToModule(CONTACT)} />
       </main>
 
@@ -345,6 +463,24 @@ export default function Landing() {
           <span className="warp-t"><small>{MODULES[warp.i].part}</small>{MODULES[warp.i].section}</span>
         </div>
       )}
+
+      <div id="intro" ref={reg("intro")} aria-hidden={!intro} hidden={!intro}>
+        <div className="lb top" />
+        <div className="lb bottom">
+          <span className="caps">
+            <span ref={reg("ic0")}>Ground station · local dawn</span>
+            <span ref={reg("ic1")}>Ascent · through the cloud layer</span>
+            <span ref={reg("ic2")}>Orbit · a probe waiting to be built</span>
+          </span>
+          <button type="button" className="skip" onClick={() => { S.introRate = Math.max(S.introRate, (1 - S.intro) / INTRO_SKIP_T); }}>Skip intro</button>
+        </div>
+      </div>
+
+      <div className="egg" role="status" aria-live="polite">
+        {toast && (
+          <p key={toast.key}><span className="pn">Easter egg found · {toast.n} of {Object.keys(EGGS).length}</span>{toast.text}</p>
+        )}
+      </div>
 
       <div className="cursor" ref={cursorRef} aria-hidden="true"><span ref={cursorLabel} /></div>
 

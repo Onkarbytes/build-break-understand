@@ -4,6 +4,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
 import { S } from "./state";
 import { SOCIALS } from "@/lib/socials";
+import Assembly from "./Assembly";
+import Network from "./Network";
 
 /*
  * Everything below the probe sequence. Scroll-driven, no animation library:
@@ -260,6 +262,9 @@ export default function After({ onContact }: { onContact: () => void }) {
         </div>
       </section>
 
+      {/* ---------- assembly: parts drift together and lock into place ---------- */}
+      <Assembly />
+
       {/* ---------- trajectory through the disciplines ---------- */}
       <section className="traj" ref={traj} aria-labelledby="traj-h">
         <header className="traj-head rv">
@@ -282,6 +287,9 @@ export default function After({ onContact }: { onContact: () => void }) {
           </div>
         ))}
       </section>
+
+      {/* ---------- network: disciplines wired to the sections they feed ---------- */}
+      <Network />
 
       {/* ---------- transmission log (FAQ) ---------- */}
       <section className="log" ref={faq} aria-labelledby="log-h">

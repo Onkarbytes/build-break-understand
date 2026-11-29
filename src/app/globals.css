@@ -319,3 +319,86 @@ body.past .hud, body.past #labels, body.past .copy, body.past #panel { opacity: 
 @keyframes warpt { to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .warp, .warp-t { animation-duration: 0s; animation-delay: 0s; } }
 @media (max-width: 640px) { #panel { bottom: calc(124px + env(safe-area-inset-bottom, 0px)); right: 16px; width: calc(100vw - 32px); } }
+
+/* ---------- Opening shot: letterbox, captions, skip ---------- */
+body.intro .hud, body.intro .pillnav { opacity: 0; pointer-events: none; }
+.hud, .pillnav { transition: opacity .8s ease; }
+#intro { position: fixed; inset: 0; z-index: 30; pointer-events: none; --lb: 0; }
+#intro .lb { position: absolute; left: 0; right: 0; height: 12vh; background: #000; transition: none; }
+#intro .top { top: 0; transform: translateY(calc((var(--lb) - 1) * 100%)); }
+#intro .bottom { bottom: 0; transform: translateY(calc((1 - var(--lb)) * 100%)); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 max(20px, env(safe-area-inset-left, 0px)); }
+#intro .caps { position: relative; flex: 1; height: 1.4em; font: 500 11px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--bone); }
+#intro .caps span { position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; }
+#intro .skip { pointer-events: auto; font: 500 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--bone); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
+#intro .skip:hover, #intro .skip:focus-visible { border-color: var(--bone); outline: none; }
+#intro .skip:focus-visible { outline: 1px solid var(--signal-text); outline-offset: 2px; }
+
+/* ---------- Craft around the planet: readout card, leader line, keyboard route ---------- */
+.craftlead { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; transition: opacity .3s; }
+.craftlead line { stroke: var(--signal-text); stroke-width: 1; }
+.craftlead circle { fill: none; stroke: var(--signal-text); stroke-width: 1; }
+.craft { position: fixed; left: 0; top: 0; z-index: 9; width: min(300px, calc(100vw - 32px)); border: 1px solid var(--rule); background: rgba(17, 19, 21, .86); backdrop-filter: blur(8px); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; will-change: transform; }
+.craft .pn { font: 500 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--signal-text); }
+.craft h3 { margin: 0; font: 700 24px/1 var(--display); letter-spacing: -.02em; }
+.craft dl { margin: 4px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.craft dt { font: 500 9px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--graphite-text); }
+.craft dd { margin: 4px 0 0; font: 600 15px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.craft p { margin: 0; font-size: 13px; line-height: 1.5; opacity: .8; }
+.craft-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.craft .note { font: 500 9px/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--graphite-text); }
+.craft button { background: none; color: var(--graphite-text); border: 1px solid var(--rule); font: 500 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 6px 10px; cursor: pointer; }
+.craft button:hover, .craft button:focus-visible { color: var(--bone); border-color: var(--bone); }
+body.past .craft, body.past .craftlead { display: none; }
+.craftkeys { position: fixed; left: max(20px, env(safe-area-inset-left, 0px)); bottom: 64px; z-index: 9; margin: 0; padding: 0; list-style: none; }
+.craftkeys button { position: absolute; left: -9999px; font: 500 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--bone); background: var(--obsidian); border: 1px solid var(--signal-text); padding: 8px 10px; white-space: nowrap; }
+.craftkeys button:focus-visible { left: 0; bottom: 0; outline: none; }
+.cursor[data-mode="inspect"]::before { background: rgba(31, 107, 255, .18); border-color: var(--signal-text); backdrop-filter: blur(2px); }
+
+/* ---------- Easter eggs ---------- */
+.egg { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 45; pointer-events: none; width: min(420px, calc(100vw - 32px)); }
+.egg p { margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; background: var(--bone); color: var(--obsidian); font: 500 14px/1.4 var(--body); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .4); animation: egg-in .5s cubic-bezier(.34, 1.5, .5, 1) both; }
+.egg .pn { font: 500 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--signal-ink); }
+@keyframes egg-in { from { transform: translateY(18px) scale(.96); opacity: 0; } }
+body.blueprint .stage { filter: grayscale(1) sepia(1) hue-rotate(178deg) saturate(3.2) brightness(.95) contrast(1.15); }
+body.blueprint::after { content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(rgba(106, 157, 255, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(106, 157, 255, .07) 1px, transparent 1px); background-size: 48px 48px; }
+@media (prefers-reduced-motion: reduce) { .egg p { animation: none; } .hud, .pillnav, .craftlead { transition: none; } }
+
+/* ---------- Assembly + Network: a framed figure that grows into its own section ---------- */
+.asm { height: 420vh; position: relative; }
+.net { height: 320vh; position: relative; }
+.asm-pin, .net-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.asm-frame, .net-frame { --zz: var(--z, 0); position: absolute; inset: 0; clip-path: inset(calc(var(--zz) * 20%) calc(var(--zz) * 24%) round calc(var(--zz) * 28px)); background: var(--obsidian); }
+.asm-frame .stage3d { position: absolute; inset: 0; }
+.asm-frame .stage3d canvas { display: block; }
+.fig { position: absolute; left: 50%; bottom: calc(20% * var(--zz) + 14px); transform: translateX(-50%); font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--graphite-text); opacity: calc(var(--zz) * 2 - .4); pointer-events: none; white-space: nowrap; }
+.asm-copy, .net-copy { position: absolute; left: max(20px, 6vw); top: max(84px, 12vh); max-width: 420px; opacity: calc(1 - var(--z, 0) * 2.2); pointer-events: none; }
+.asm-copy h2, .net-copy h2 { font-size: clamp(40px, 6vw, 92px); }
+.asm-copy ol { list-style: none; margin: 34px 0 0; padding: 0; display: grid; gap: 10px; pointer-events: auto; }
+.asm-copy li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 14px; border-top: 1px solid var(--dim); padding-top: 9px; opacity: .38; transition: opacity .4s, border-color .4s; }
+.asm-copy li .pn { grid-column: 1 / -1; font: 500 10px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--graphite-text); }
+.asm-copy li .sn { font: 700 20px/1.2 var(--display); letter-spacing: -.02em; }
+.asm-copy li i { font: 500 9px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; font-style: normal; color: var(--signal-text); opacity: 0; transition: opacity .3s; }
+.asm-copy li.on { opacity: 1; border-color: var(--signal); }
+.asm-copy li.on i { opacity: 1; }
+.asm-n { display: block; margin-top: 18px; font: 500 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--graphite-text); }
+.net-copy p { font-size: 15px; line-height: 1.55; opacity: .78; max-width: 30ch; margin: 18px 0 0; }
+.net-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.net-hub { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; display: grid; place-items: center; border-radius: 50%; background: var(--obsidian); border: 1px solid var(--signal); box-shadow: 0 0 0 6px rgba(31, 107, 255, .12), 0 0 40px rgba(31, 107, 255, .35); opacity: 0; transform: scale(.6); transition: opacity .5s, transform .5s cubic-bezier(.34, 1.5, .5, 1); }
+.net-hub svg { width: 28px; height: auto; }
+.net-hub.on { opacity: 1; transform: none; }
+.net-d, .net-s { position: absolute; transform: translate(12px, -50%); white-space: nowrap; opacity: 0; transition: opacity .5s, color .2s; text-shadow: 0 0 12px var(--obsidian), 0 0 3px var(--obsidian); }
+.net-d.l, .net-s.l { transform: translate(calc(-100% - 12px), -50%); }
+.net-d { font: 600 clamp(14px, 1.4vw, 19px)/1 var(--display); letter-spacing: -.01em; color: var(--bone); background: none; border: 0; padding: 6px 0; cursor: pointer; }
+.net-d::before, .net-s::before { content: ""; position: absolute; top: 50%; left: -16px; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 12px var(--signal); }
+.net-d.l::before, .net-s.l::before { left: auto; right: -16px; }
+.net-s::before { background: var(--bone); box-shadow: 0 0 10px rgba(233, 231, 224, .6); }
+.net-d.on, .net-s.on { opacity: 1; }
+.net-d.hot, .net-d:hover, .net-d:focus-visible { color: var(--signal-text); outline: none; }
+.net-s { font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--bone); text-decoration: none; padding: 6px 0; display: inline-flex; gap: 8px; align-items: center; }
+.net-s small { font-size: 9px; color: var(--on-signal); background: var(--signal); padding: 2px 5px; }
+.net-s:hover, .net-s:focus-visible { color: var(--signal-text); outline: none; }
+@media (max-width: 700px) { .asm-copy ol, .net-copy p { display: none; } .asm-copy, .net-copy { top: 72px; } .net-d { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .net-hub, .net-d, .net-s, .asm-copy li { transition: none; } }
+.asm-frame::after, .net-frame::after { content: ""; position: absolute; inset: calc(var(--zz) * 20%) calc(var(--zz) * 24%); border-radius: calc(var(--zz) * 28px); border: 1px solid rgba(233, 231, 224, calc(var(--zz) * .35)); pointer-events: none; }
+.asm-frame, .net-frame { background: radial-gradient(120% 90% at 50% 40%, #151a22, var(--obsidian)); }
+.net-hub .mark-body { fill: var(--bone); } .net-hub .mark-accent { fill: var(--signal-text); }
