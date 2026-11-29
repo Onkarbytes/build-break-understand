@@ -128,22 +128,60 @@ function Starfield() {
 }
 
 const RINGS = 14;
+
+/** Soft signal ring on a plane: a thin bright band with a faint halo, no hard edges. */
+function ringMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uO: { value: 0 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: /* glsl */ `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform float uO; varying vec2 vP;
+      void main(){
+        float r = length(vP);
+        float band = exp(-pow((r - 0.9) / 0.03, 2.0)) + 0.3 * exp(-pow((r - 0.9) / 0.13, 2.0));
+        float a = band * uO * (1.0 - smoothstep(0.97, 1.0, r));
+        gl_FragColor = vec4(vec3(0.45, 0.8, 2.2) * a, 1.0);
+      }`,
+  });
+}
+
+/** Panel seams for the dish: radial gores and a few concentric rings, on the lathe's u (around) and v (out from the hub). */
+function dishPanels() {
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = "#a9adb4";
+  for (let i = 0; i < 24; i++) g.fillRect((i / 24) * 512 - 1, 0, 2, 512);
+  for (const v of [0.22, 0.45, 0.7]) g.fillRect(0, (1 - v) * 512 - 1, 512, 2);
+  // a little panel-to-panel variation so the surface isn't one flat grey
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 4; j++) {
+    g.fillStyle = `rgba(0,0,0,${(Math.random() * 0.05).toFixed(3)})`;
+    const y0 = [0, 0.22, 0.45, 0.7, 1][j], y1 = [0, 0.22, 0.45, 0.7, 1][j + 1];
+    g.fillRect((i / 24) * 512 + 1, (1 - y1) * 512 + 1, 512 / 24 - 2, (y1 - y0) * 512 - 2);
+  }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  return tx;
+}
 type Ring = { born: number; life: number; from: THREE.Vector3; dir: THREE.Vector3; speed: number; r0: number; r1: number; peak: number };
 
 const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const ROLL = new THREE.Quaternion().setFromAxisAngle(Y, 1.2);
 
 function Link({ locked }: { locked: boolean }) {
-  const part = useProbePart(["antenna"]);
+  // the whole probe, so it reads as a spacecraft turning its antenna home, not a dish on a pole
+  const part = useProbePart(["bus", "antenna", "rtg", "mounts"]);
+  const panels = useMemo(dishPanels, []);
   useEffect(() => {
-    // the dish faces the key light here; tone the white down so it doesn't clip
-    const w = part.mats.white as THREE.MeshStandardMaterial;
-    w.color.setHex(0xb9bec6); w.envMapIntensity = 0.45;
-  }, [part]);
+    const w = part.mats.white as THREE.MeshPhysicalMaterial;
+    w.map = panels; w.color.setHex(0xd8d9dc); w.envMapIntensity = 0.75; w.roughness = 0.5; w.needsUpdate = true;
+  }, [part, panels]);
+  useEffect(() => () => panels.dispose(), [panels]);
   const { size } = useThree();
   const portrait = size.width < size.height * 1.1;
   const DISH = useMemo(() => new THREE.Vector3(), []);
   const EARTH = useMemo(() => new THREE.Vector3(), []);
-  DISH.set(portrait ? 0.7 : 1.25, portrait ? -1.5 : -1.15, 0.5);
+  DISH.set(portrait ? 0.3 : 0.95, portrait ? -1.05 : -0.6, 0.2);
+  const SC = portrait ? 0.56 : 0.64;
   EARTH.set(portrait ? -0.9 : -2.0, portrait ? 2.2 : 1.35, portrait ? -3.0 : -2.5);
   const ER = portrait ? 0.5 : 0.58;
 
@@ -160,11 +198,10 @@ function Link({ locked }: { locked: boolean }) {
   const earth = useMemo(earthMaterial, []);
   const atmo = useMemo(atmoMaterial, []);
   const feedGlow = useMemo(() => new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(0.5, 0.9, 2.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }), []);
-  const pylon = useMemo(() => new THREE.MeshStandardMaterial({ color: 0x2b3035, metalness: 0.85, roughness: 0.4 }), []);
-  const ringMats = useMemo(() => Array.from({ length: RINGS }, () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 0.8, 2.4), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })), []);
-  const ringGeo = useMemo(() => new THREE.TorusGeometry(1, 0.014, 6, 120), []);
-  useEffect(() => () => { seq.dispose(); core.dispose(); halo.dispose(); earth.dispose(); atmo.dispose(); feedGlow.dispose(); pylon.dispose(); ringMats.forEach((m) => m.dispose()); ringGeo.dispose(); },
-    [seq, core, halo, earth, atmo, feedGlow, pylon, ringMats, ringGeo]);
+  const ringMats = useMemo(() => Array.from({ length: RINGS }, ringMaterial), []);
+  const ringGeo = useMemo(() => new THREE.PlaneGeometry(2, 2), []);
+  useEffect(() => () => { seq.dispose(); core.dispose(); halo.dispose(); earth.dispose(); atmo.dispose(); feedGlow.dispose(); ringMats.forEach((m) => m.dispose()); ringGeo.dispose(); },
+    [seq, core, halo, earth, atmo, feedGlow, ringMats, ringGeo]);
 
   const gimbal = useRef<THREE.Group>(null);
   const feed = useRef<THREE.Object3D>(null);
@@ -189,8 +226,9 @@ function Link({ locked }: { locked: boolean }) {
     const wob = red ? 0 : 1;
     g.getWorldPosition(tmp.at);
     if (locked) tmp.dir.copy(EARTH).sub(tmp.at).normalize();
-    else tmp.dir.set(-2.2 + PTR.x * 1.8 + Math.sin(t * 0.4) * 0.3 * wob, 1.5 + PTR.y * 1.2 + Math.cos(t * 0.33) * 0.25 * wob, 0.9 + PTR.x * 0.6).normalize();
-    tmp.q.setFromUnitVectors(Y, tmp.dir);
+    else tmp.dir.set(-1.6 + PTR.x * 1.8 + Math.sin(t * 0.4) * 0.3 * wob, 1.3 + PTR.y * 1.1 + Math.cos(t * 0.33) * 0.25 * wob, 1.2 + PTR.x * 0.4).normalize();
+    // point the antenna (+y) at the target, then roll about it so the bus and RTG sit beside the dish, not behind it
+    tmp.q.setFromUnitVectors(Y, tmp.dir).multiply(ROLL);
     g.quaternion.slerp(tmp.q, Math.min(1, dt * (locked ? 2.6 : 2.2)));
     tmp.axis.copy(Y).applyQuaternion(g.quaternion);
     feed.current?.getWorldPosition(tmp.fp);
@@ -222,7 +260,7 @@ function Link({ locked }: { locked: boolean }) {
       if (u !== S.lastUnit) {
         const span = tmp.d.copy(EARTH).sub(tmp.fp).length() - ER;
         tmp.d.normalize();
-        if (tl.on[k] && !tl.on[(k + n - 1) % n]) spawn(t, tmp.fp, tmp.d, span / TRAVEL, TRAVEL, 0.12, 0.22, 0.9);
+        if (tl.on[k] && !tl.on[(k + n - 1) % n]) spawn(t, tmp.fp, tmp.d, span / TRAVEL, TRAVEL, 0.07, 0.14, 0.9);
         S.lastUnit = u;
       }
       const ua = Math.floor((tx - TRAVEL) / UNIT);
@@ -232,7 +270,7 @@ function Link({ locked }: { locked: boolean }) {
         if (ua !== S.lastArrive && onA && !tl.on[(ka + n - 1) % n]) {
           tmp.axis.copy(tmp.fp).sub(EARTH).normalize();
           tmp.at.copy(EARTH).addScaledVector(tmp.axis, ER * 0.9);
-          spawn(t, tmp.at, tmp.axis, 0.03, 1.0, ER * 1.0, ER * 1.55, 0.6);
+          spawn(t, tmp.at, tmp.axis, 0.03, 1.0, ER * 1.0, ER * 1.35, 0.3);
           S.lastArrive = ua;
         }
       }
@@ -241,7 +279,7 @@ function Link({ locked }: { locked: boolean }) {
     earth.uniforms.uPing.value = S.ping; atmo.uniforms.uPing.value = S.ping;
 
     // searching: a wide ping along the dish axis about once a second
-    if (!locked && !red && t - S.lastPing > 1.1) { S.lastPing = t; spawn(t, tmp.fp, tmp.axis, 1.6, 2.2, 0.3, 1.35, 0.4); }
+    if (!locked && !red && t - S.lastPing > 1.3) { S.lastPing = t; spawn(t, tmp.fp, tmp.axis, 0.8, 1.5, 0.22 * SC * 2, 0.55, 0.26); }
 
     for (let i = 0; i < RINGS; i++) {
       const r = rings[i], m = ringRefs.current[i]; if (!m) continue;
@@ -251,7 +289,7 @@ function Link({ locked }: { locked: boolean }) {
       m.position.copy(r.from).addScaledVector(r.dir, r.speed * (t - r.born));
       m.quaternion.setFromUnitVectors(Z, r.dir);
       const s = r.r0 + (r.r1 - r.r0) * Math.pow(a, 0.7); m.scale.set(s, s, s);
-      ringMats[i].opacity = r.peak * Math.sin(Math.PI * Math.min(1, a * 1.2 + 0.0)) * (1 - a * 0.5);
+      ringMats[i].uniforms.uO.value = r.peak * Math.sin(Math.PI * Math.min(1, a * 1.2)) * (1 - a * 0.5);
     }
     feedGlow.opacity = 0.35 + S.lock * 0.4 + (tx >= 0 ? tl.on[Math.floor(tx / UNIT) % n] * 0.4 : 0);
     if (globe.current && !red) globe.current.rotation.y += dt * 0.03;
@@ -268,16 +306,11 @@ function Link({ locked }: { locked: boolean }) {
         <mesh material={core} position={[0, 0.5, 0]}><cylinderGeometry args={[0.02, 0.02, 1, 16, 1, true]} /></mesh>
       </group>
       {rings.map((_, i) => <mesh key={i} ref={(m) => { ringRefs.current[i] = m; }} geometry={ringGeo} material={ringMats[i]} visible={false} frustumCulled={false} />)}
-      <group position={DISH.toArray()}>
-        {/* pedestal: fixed column with a yoke; the dish rides the gimbal at its top */}
-        <mesh position={[0, -2.2, -0.3]} material={pylon}><cylinderGeometry args={[0.1, 0.18, 4, 20]} /></mesh>
-        <mesh position={[0, -0.18, -0.3]} material={pylon}><sphereGeometry args={[0.16, 24, 16]} /></mesh>
-        <group position={[0, -0.05, -0.3]} ref={gimbal}>
-          <group position={[0, -0.6, 0]}>
-            <PartMeshes part={part} />
-            <object3D ref={feed} position={[0, 1.73, 0]} />
-            <sprite position={[0, 1.73, 0]} scale={[0.6, 0.6, 1]} material={feedGlow} />
-          </group>
+      <group position={DISH.toArray()} scale={SC}>
+        <group ref={gimbal}>
+          <PartMeshes part={part} edges={false} />
+          <object3D ref={feed} position={[0, 1.73, 0]} />
+          <sprite position={[0, 1.73, 0]} scale={[0.7, 0.7, 1]} material={feedGlow} />
         </group>
       </group>
     </>
