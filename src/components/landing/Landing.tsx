@@ -7,6 +7,7 @@ import Lenis from "lenis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
 import { INTRO_SKIP_T, INTRO_T } from "@/lib/intro";
+import { createIntroAudio, setSoundPref, soundPref } from "@/lib/introAudio";
 import { MODULES } from "@/lib/probe";
 import { CRAFT, readout } from "@/lib/traffic";
 import { S } from "./state";
@@ -36,6 +37,11 @@ const EGGS: Record<string, string> = {
 };
 const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 
+/** Letters for the hero line, each its own box so the opening shot can stagger them (read as one word via the heading's sr-only text). */
+function Chars({ text, from = 0 }: { text: string; from?: number }) {
+  return <>{[...text].map((ch, i) => <span key={i} className="ch" aria-hidden="true" style={{ ["--i" as string]: from + i }}>{ch}</span>)}</>;
+}
+
 /** One line of a split-text reveal. */
 function Ln({ children, as: Tag = "span", className }: { children: React.ReactNode; as?: "span" | "small"; className?: string }) {
   return <span className={`ln${className ? ` ${className}` : ""}`}><Tag>{children}</Tag></span>;
@@ -45,6 +51,7 @@ export default function Landing() {
   const [panel, setPanel] = useState<number | null>(null);
   const [craft, setCraft] = useState<number | null>(null);
   const [intro, setIntro] = useState(false);
+  const [sound, setSound] = useState(false);
   const [toast, setToast] = useState<{ text: string; n: number; key: number } | null>(null);
   const [booted, setBooted] = useState(false);
   const [curtain, setCurtain] = useState(false);
@@ -227,24 +234,43 @@ export default function Landing() {
   /*
    * Opening shot. Plays on every visit, after the preloader, unless motion is reduced or the visitor is
    * coming back to the orbit view. Any scroll, click or key (or the Skip button) fast-forwards it.
+   * It builds the hero line word by word (see Director), so the hero only gets its normal reveal at the end.
    */
   const startIntro = useCallback(() => {
     if (S.reduced || atOrbit.current) return;
-    S.intro = 0; S.introRate = 1 / INTRO_T; S.introOn = true;
+    S.intro = 0; S.introRate = 1 / INTRO_T; S.introOn = true; S.introBeat = 0; S.introPunch = -1;
+    const c0 = S.dom.c0;
+    if (c0) { c0.classList.remove("in"); c0.dataset.beat = "0"; }
+    if (soundPref()) { S.audio = createIntroAudio(); S.audio?.resume().catch(() => { /* waits for a gesture */ }); }
     window.scrollTo(0, 0);
     lenisRef.current?.stop();
     document.body.classList.add("intro");
     setIntro(true);
   }, []);
+  useEffect(() => { setSound(soundPref()); }, []);
+  const toggleSound = () => {
+    // sound was left on but the browser held the context until a gesture: this click is that gesture
+    if (sound && S.audio && !S.audio.running) { void S.audio.resume(); return; }
+    const next = !sound;
+    setSound(next); setSoundPref(next);
+    if (next && S.introOn && !S.audio) { S.audio = createIntroAudio(); void S.audio?.resume(); }
+    if (!next) { S.audio?.stop(); S.audio = null; }
+  };
   useEffect(() => {
+    const endAudio = () => { S.audio?.stop(); S.audio = null; };
     S.introEnd = () => {
       document.body.classList.remove("intro");
+      const c0 = S.dom.c0;
+      if (c0) { delete c0.dataset.beat; c0.classList.add("in"); }
+      endAudio();
       lenisRef.current?.start();
       setIntro(false);
     };
     const skip = (e: Event) => {
       if (!S.introOn) return;
       if (e instanceof KeyboardEvent && (e.key === "Tab" || e.key === "Shift")) return;
+      // the intro's own controls (Sound, Skip) do their own thing
+      if (e.target instanceof Element && e.target.closest("#intro button")) return;
       S.introRate = Math.max(S.introRate, (1 - S.intro) / INTRO_SKIP_T);
     };
     const opts = { passive: true } as const;
@@ -254,6 +280,7 @@ export default function Landing() {
     window.addEventListener("keydown", skip);
     return () => {
       S.introEnd = null; S.introOn = false;
+      endAudio();
       document.body.classList.remove("intro");
       window.removeEventListener("wheel", skip);
       window.removeEventListener("touchstart", skip);
@@ -292,12 +319,25 @@ export default function Landing() {
   useEffect(() => {
     const t0 = performance.now(), dur = S.reduced || atOrbit.current ? 0 : 1600;
     const total = Math.min(window.innerWidth, window.innerHeight) < 700 ? 38000 : 76000;
+    // (the Canvas fallback sits inside the <canvas> element, so probe for WebGL directly)
+    const noGL = (() => {
+      try {
+        const c = document.createElement("canvas"), g = c.getContext("webgl2") ?? c.getContext("webgl");
+        g?.getExtension("WEBGL_lose_context")?.loseContext(); // release the probe context straight away
+        return !g;
+      } catch { return true; }
+    })();
     let raf = 0, done: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       const t = Math.min(1, (performance.now() - t0) / Math.max(1, dur));
       if (bootRef.current) bootRef.current.textContent = Math.round(total * (1 - Math.pow(1 - t, 3))).toLocaleString("en-US");
-      if (t < 1) raf = requestAnimationFrame(tick);
-      else { startIntro(); setCurtain(true); done = setTimeout(() => { setBooted(true); S.booted = true; S.dom.c0?.classList.add("in"); }, S.reduced || atOrbit.current ? 0 : 900); }
+      // hold the curtain until the GPU warm-up has run (see Scene), so the opening shot starts without a hitch:
+      // shader compiles on an integrated GPU (ANGLE on D3D11) can take seconds on a first visit. At most 10 s
+      // after the scene mounts, not at all without WebGL, and never past 30 s.
+      const now = performance.now();
+      const ready = S.warm || noGL || (S.sceneAt > 0 && now - S.sceneAt > 10000) || now - t0 > 30000;
+      if (t < 1 || !ready) raf = requestAnimationFrame(tick);
+      else { startIntro(); setCurtain(true); done = setTimeout(() => { setBooted(true); S.booted = true; if (!S.introOn) S.dom.c0?.classList.add("in"); }, S.reduced || atOrbit.current ? 0 : 900); }
     };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); if (done) clearTimeout(done); };
@@ -362,7 +402,12 @@ export default function Landing() {
 
       <section className="copy" id="c0" ref={reg("c0")}>
         <span className="eyebrow"><Ln>An independent engineering journey</Ln></span>
-        <h1><Ln>Build.</Ln><Ln>Break.</Ln><Ln>Understand<em>.</em></Ln></h1>
+        <h1>
+          <Ln><Chars text="Build." /></Ln>
+          <Ln><Chars text="Break." /></Ln>
+          <Ln><Chars text="Understand" /><em className="ch" aria-hidden="true" style={{ ["--i" as string]: 10 }}>.</em></Ln>
+          <span className="sr-only">Build. Break. Understand.</span>
+        </h1>
       </section>
       <section className="copy actcopy" id="c1" ref={reg("c1")} style={{ opacity: 0 }}>
         <span className="eyebrow"><Ln>Act 01</Ln></span>
@@ -461,13 +506,20 @@ export default function Landing() {
       )}
 
       <div id="intro" ref={reg("intro")} aria-hidden={!intro} hidden={!intro}>
-        <div className="lb top" />
+        <div className="fog" ref={reg("fog")} />
+        <div className="lb top">
+          <span className="tele" aria-hidden="true">
+            <span className="num" ref={reg("tclock")}>T+00:00.00</span>
+            <span>Alt <span className="num" ref={reg("talt")}>0</span> km</span>
+          </span>
+        </div>
         <div className="lb bottom">
           <span className="caps">
             <span ref={reg("ic0")}>Ground station · local dawn</span>
             <span ref={reg("ic1")}>Ascent · through the cloud layer</span>
             <span ref={reg("ic2")}>Orbit · a probe waiting to be built</span>
           </span>
+          <button type="button" className="skip snd" aria-label="Sound" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
           <button type="button" className="skip" onClick={() => { S.introRate = Math.max(S.introRate, (1 - S.intro) / INTRO_SKIP_T); }}>Skip intro</button>
         </div>
       </div>
