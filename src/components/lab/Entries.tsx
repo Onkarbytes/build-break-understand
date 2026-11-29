@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { fmtDate, type Entry, type Kind } from "@/lib/content";
+import { SOCIALS } from "@/lib/socials";
+import Embeds from "./Embeds";
 
 const STATUS_LABEL: Record<string, string> = {
   idea: "Idea", building: "Building", shipped: "Shipped", paused: "Paused",
@@ -55,8 +57,30 @@ export function EntryArticle({ e, back }: { e: Entry; back: { href: string; labe
           {e.tags.length > 0 && <dl><dt>Tags</dt><dd className="chips">{e.tags.map((t) => <span key={t}>{t}</span>)}</dd></dl>}
           {e.links.length > 0 && <dl><dt>Links</dt><dd>{e.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</dd></dl>}
         </aside>
-        <div className="prose" dangerouslySetInnerHTML={{ __html: e.html }} />
+        <div>
+          <div className="prose" dangerouslySetInnerHTML={{ __html: e.html }} />
+          <Discuss e={e} />
+        </div>
       </div>
+      <Embeds />
     </article>
+  );
+}
+
+/** No comments on the site (yet): point readers to where the conversation already happens. */
+function Discuss({ e }: { e: Entry }) {
+  const seen = new Set<string>();
+  const items: { label: string; href: string }[] = [];
+  const add = (label: string, href: string) => { if (!seen.has(href)) { seen.add(href); items.push({ label, href }); } };
+  for (const v of e.videos) add(v.platform === "youtube" ? "Comment on YouTube" : "Comment on Instagram", v.url);
+  for (const l of e.links) if (/^https:\/\/(www\.)?github\.com\//.test(l.url)) add(`${l.label} on GitHub`, l.url);
+  if (!items.length) for (const s of SOCIALS) add(s.label, s.href);
+  return (
+    <section className="entry-discuss" aria-labelledby={`discuss-${e.slug}`}>
+      <span className="eyebrow">Challenge this</span>
+      <h2 id={`discuss-${e.slug}`}>Know more than this post does?</h2>
+      <p>Corrections, better methods and collaboration are the point of building in public.</p>
+      <ul>{items.map((i) => <li key={i.href}><a href={i.href} target="_blank" rel="noreferrer">{i.label} ↗</a></li>)}</ul>
+    </section>
   );
 }

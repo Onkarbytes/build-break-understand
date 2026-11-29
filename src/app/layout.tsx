@@ -4,6 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Build. Break. Understand.",
   description: "An independent engineering journey: build things worth understanding, break things worth questioning, understand things worth sharing.",
+  alternates: { types: { "application/rss+xml": [{ url: "/feed.xml", title: "BBU: projects, research and journal" }] } },
 };
 
 export const viewport: Viewport = {
