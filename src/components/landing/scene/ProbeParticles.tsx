@@ -135,17 +135,22 @@ export default function ProbeParticles() {
     if (mw && sim.prevMouse && dt > 0) { mvx = (mw.x - sim.prevMouse.x) / dt; mvy = (mw.y - sim.prevMouse.y) / dt; mvz = (mw.z - sim.prevMouse.z) / dt; mspd = Math.hypot(mvx, mvy, mvz); }
     sim.prevMouse = mw ? mw.clone() : null;
 
-    // debris strike on the starboard wing when the Break act begins
-    if (p > 0.42 && !sim.exploded) { sim.exploded = true; blast(2.6, 0.4, 1.4, 9, 5.5); blast(0, 0, 0, 4, 1.5); if (p < 0.6) S.impact = 1; }
+    // debris strike on the starboard wing when the Break act begins.
+    // Reduced motion: no chromatic jolt, and the probe cracks open gently (low power, heavy drag) instead of flying apart.
+    const calm = S.reduced;
+    // calm: place the shards where the blast would send them a short way off, with no flight
+    const settle = () => { for (let i = 0; i < sim.NS; i++) { for (let k = 0; k < 3; k++) { off[i * 3 + k] += vel[i * 3 + k] * 0.18; vel[i * 3 + k] = 0; } ang[i] += angV[i] * 0.18; angV[i] = 0; } };
+    if (p > 0.42 && !sim.exploded) { sim.exploded = true; blast(2.6, 0.4, 1.4, 9, 5.5); blast(0, 0, 0, 4, 1.5); if (calm) settle(); else if (p < 0.6) S.impact = 1; }
     if (p < 0.36) sim.exploded = false;
-    if (S.strike) { S.strike = false; if (mw && free) { blast(mw.x, mw.y, mw.z, 2.2, 6); S.impact = Math.max(S.impact, 0.6); } }
+    if (S.strike) { S.strike = false; if (mw && free) { blast(mw.x, mw.y, mw.z, 2.2, 6); if (calm) settle(); else S.impact = Math.max(S.impact, 0.6); } }
+    if (calm && !free) { off.fill(0); vel.fill(0); ang.fill(0); angV.fill(0); } // reassemble instantly instead of springing home
 
     // rigid shards: free flight with drag in Break, critically damped springs home otherwise
     const drag = Math.pow(free ? 0.99 : 0.86, dt * 60), spring = free ? 0 : 38;
     let moving = 0, peak = 0;
     for (let i = 0; i < sim.NS; i++) {
       const o = i * 3, C = cloud.shards[i].c;
-      if (free && mw && mspd > 0.4) {
+      if (free && mw && mspd > 0.4 && !calm) {
         const dx = C[0] + off[o] - mw.x, dy = C[1] + off[o + 1] - mw.y, dz = C[2] + off[o + 2] - mw.z, dd = dx * dx + dy * dy + dz * dz;
         if (dd < 0.9) { const f = (1 - dd / 0.9) * 0.09; vel[o] += mvx * f; vel[o + 1] += mvy * f; vel[o + 2] += mvz * f; angV[i] += (R() - 0.5) * mspd * f; }
       }
@@ -167,7 +172,7 @@ export default function ProbeParticles() {
     sim.partOff.forEach((v, i) => v.set(EXPLODE[i][0] * und, EXPLODE[i][1] * und, EXPLODE[i][2] * und));
     const u = mat.uniforms;
     u.uBuild.value = S.build; u.uUnd.value = und; u.uHover.value = S.hover;
-    if (mw && !free) { u.uMouse.value.copy(mw); u.uMouseOn.value += (1 - u.uMouseOn.value) * 0.1; } else u.uMouseOn.value *= 0.9;
+    if (mw && !free && !calm) { u.uMouse.value.copy(mw); u.uMouseOn.value += (1 - u.uMouseOn.value) * 0.1; } else u.uMouseOn.value *= 0.9;
     if (S.dom.mov) S.dom.mov.textContent = String(moving);
     if (S.dom.v) S.dom.v.textContent = peak.toFixed(1);
 

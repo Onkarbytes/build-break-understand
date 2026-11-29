@@ -81,7 +81,8 @@ export default function Director() {
     S.spin.x += (S.drag.rx - S.spin.x) * Math.min(1, dt * 3);
 
     // camera: establishing shot on the planet, blended into the probe keyframes
-    const k = camAt(p), m = S.mouse;
+    // reduced motion: no pointer parallax on the camera
+    const k = camAt(p), m = S.reduced ? { nx: 0, ny: 0 } : S.mouse;
     const th = k.th + (S.reduced ? 0 : Math.sin(S.simT * 0.07) * 0.05) + m.nx * 0.06, ph = k.ph + m.ny * 0.03;
     const ply = k.ly - (portrait ? 2.2 * S.und : 0);
     const pc = new THREE.Vector3(Math.sin(th) * Math.cos(ph) * k.r, Math.sin(ph) * k.r + ply, Math.cos(th) * Math.cos(ph) * k.r);

@@ -174,7 +174,9 @@ export function SolarCalendar({ entries, start }: { entries: { date: string; tit
 
 export function Core() {
   const ref = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
   useEffect(() => {
+    if (reduced()) svg.current?.pauseAnimations(); // hold the heat shimmer (SMIL) still
     const el = ref.current!;
     const move = (e: PointerEvent) => {
       const r = el.getBoundingClientRect(), d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
@@ -185,7 +187,7 @@ export function Core() {
   }, []);
   return (
     <div className="core" ref={ref}>
-      <svg viewBox="-200 -200 400 400" aria-hidden="true">
+      <svg ref={svg} viewBox="-200 -200 400 400" aria-hidden="true">
         <defs>
           <filter id="shimmer" x="-30%" y="-30%" width="160%" height="160%">
             <feTurbulence type="fractalNoise" baseFrequency="0.012 0.04" numOctaves="2" seed="3">

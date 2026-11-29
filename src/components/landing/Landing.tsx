@@ -160,7 +160,7 @@ export default function Landing() {
       cx += (S.pointer.x - cx) * (S.reduced ? 1 : 0.22);
       cy += (S.pointer.y - cy) * (S.reduced ? 1 : 0.22);
       const target = hint === "Strike" ? 46 : hint ? 64 : 10;
-      size += (target - size) * 0.18;
+      size += (target - size) * (S.reduced ? 1 : 0.18);
       if (el) {
         el.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
         el.style.setProperty("--s", `${size}px`);
@@ -168,8 +168,8 @@ export default function Landing() {
         el.classList.toggle("pressed", S.drag.on);
       }
       if (lbl && lbl.textContent !== hint) lbl.textContent = hint;
-      // magnetic pull on marked controls
-      document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
+      // magnetic pull on marked controls (not under reduced motion)
+      if (!S.reduced) document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
         const r = m.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
         const dx = S.pointer.x - mx, dy = S.pointer.y - my, d = Math.hypot(dx, dy), reach = Math.max(r.width, r.height) * 0.9;
         const k = d < reach ? (1 - d / reach) * 0.35 : 0;

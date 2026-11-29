@@ -289,6 +289,12 @@ body.past .hud, body.past #labels, body.past .copy, body.past #panel { opacity: 
 }
 @media (prefers-reduced-motion: reduce) {
   .rv, .sticker, .stack .w > span, .wp p, .wp .glyph, .msg, .signoff .orbits i { transition: none; animation: none; }
+  /* no looping or hover motion either: the state still reads through colour and text */
+  .chip .pulse, .typing i { animation: none; }
+  .typing i { opacity: .7; }
+  .wp .dot, .q, .hello i, #panel .enter i, .eot .eot-w span { transition: none; }
+  .wp.on .dot, .q:hover:not(:disabled), .q:focus-visible, .hello:hover i, .hello:focus-visible i,
+  #panel .enter:hover i, #panel .enter:focus-visible i, .eot:hover .eot-w span { transform: none; }
 }
 
 /* panel: enter a module */

@@ -257,3 +257,10 @@ html.fly-blue, html.fly-blue body { background: var(--signal); }
 @media (max-width: 480px) { .modhead-step > span { display: none; } .modhead-step { gap: 8px; } }
 .lost h1 { margin-bottom: 36px; }
 .labnav-mark { padding: 8px 12px 8px 8px; margin-left: -8px; border-radius: 999px; background: rgba(17, 19, 21, .55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+/* reduced motion: stop the signature loops (spins, engine flicker, breathing core, beam) and hover slides */
+@media (prefers-reduced-motion: reduce) {
+  .hexspec-svg .ring.dash, .stand .plume .inner, .stand .diamond, .core .band, .core .heart, .uplink .beam { animation: none; }
+  .index-row::before, .index-row .ix-t, .index-row .ix-a { transition: none; }
+  .index-row:hover .ix-t, .index-row:hover .ix-a { transform: none; }
+}
