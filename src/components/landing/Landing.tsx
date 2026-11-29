@@ -122,7 +122,10 @@ export default function Landing() {
       S.progTarget = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
       // stop rendering WebGL once the content fully covers the stage
       setLoop(window.scrollY > trackH + window.innerHeight * 0.1 ? "never" : "always");
-      if (S.pendingModule >= 0 && S.progTarget > 0.9) { setPanel(S.pendingModule); S.hover = S.pendingModule; S.pendingModule = -1; }
+      // open once the scroll has arrived at the exploded view (goToModule targets 0.95). A bare "> 0.9" also fired on
+      // the first scroll event when coming up from the content below (progress reads 1 there), while the panel was
+      // still hidden by body.past, so it opened early and focus could not move into it.
+      if (S.pendingModule >= 0 && Math.abs(S.progTarget - 0.95) < 0.02) { setPanel(S.pendingModule); S.hover = S.pendingModule; S.pendingModule = -1; }
     };
     const move = (e: PointerEvent) => {
       S.mouse.nx = (e.clientX / window.innerWidth) * 2 - 1;
