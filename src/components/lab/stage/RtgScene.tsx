@@ -187,7 +187,7 @@ function Rtg() {
     if (warm.current) { warm.current.position.copy(tmp.c).addScaledVector(tmp.up, 1.15); warm.current.intensity = h * 4 + S.flare * 12; }
     if (cool.current) { cool.current.position.copy(tmp.c); cool.current.intensity = 1.2 + (1 - h) * 1.5; }
     if (shock.current) {
-      const live = fa >= 0 && fa < 1.1;
+      const live = !red && fa >= 0 && fa < 1.1; // no expanding ring under reduced motion
       shock.current.visible = live;
       if (live) {
         shock.current.position.copy(tmp.c);
