@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "threejs-devtools": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "threejs-devtools-mcp@0.5.0"
+      ],
+      "env": {}
+    },
+    "next-devtools": {
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "next-devtools-mcp@0.4.2"
+      ],
+      "env": {}
+    }
+  }
+}
