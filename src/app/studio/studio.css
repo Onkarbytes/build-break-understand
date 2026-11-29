@@ -34,7 +34,7 @@
 .st-brand .mark-accent { fill: var(--signal); }
 .st-brand span { font: 500 17px/1 var(--display); letter-spacing: -.01em; }
 .st-rail nav { display: flex; flex-direction: column; gap: 2px; }
-.st-nav { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: var(--st-r); text-decoration: none; color: var(--st-muted); transition: background .15s, color .15s; }
+.st-nav { width: 100%; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: var(--st-r); text-decoration: none; color: var(--st-muted); transition: background .15s, color .15s; }
 .st-nav:hover { background: var(--st-hover); color: var(--st-text); }
 .st-nav[aria-current="page"] { background: var(--st-raise); color: var(--st-text); box-shadow: inset 2px 0 0 var(--st-signal); }
 .st-rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -272,6 +272,23 @@
 .st-confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .st-confirm p { margin: 0 0 4px; width: 100%; font-size: 13px; color: var(--st-muted); }
 .st-danger > .st-btn { align-self: flex-start; }
+
+/* Sign in */
+.st-login { display: grid; place-items: center; grid-template-columns: minmax(0, 1fr); padding: 24px 16px; }
+.st-login-card { width: min(420px, 100%); padding: 32px; border-radius: var(--st-r-lg); background: var(--st-panel); border: 1px solid var(--st-line); }
+.st-login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 36px; }
+.st-login-brand svg { width: 28px; height: auto; }
+.st-login-brand .mark-body { fill: var(--bone); } .st-login-brand .mark-accent { fill: var(--signal); }
+.st-login-brand span { font: 500 17px/1 var(--display); }
+.st-login h1 { font: 700 28px/1.1 var(--display); letter-spacing: -.03em; margin: 0; }
+.st-login form { display: flex; flex-direction: column; gap: 18px; }
+.st-login form .st-sub { margin-top: -10px; }
+.st-login input[type="password"] { height: 42px; padding: 0 12px; border-radius: var(--st-r); border: 1px solid var(--st-line-2); background: var(--st-bg); outline: none; }
+.st-login input[aria-invalid="true"] { border-color: var(--st-danger); }
+.st-login .st-btn { height: 42px; }
+.st-login-err { margin: -6px 0 0; color: var(--st-danger); font-size: 13px; }
+.st-login-steps { margin: 20px 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 10px; color: var(--st-muted); line-height: 1.5; }
+.st-login-steps code { font-family: var(--mono); font-size: 12.5px; background: var(--st-raise); padding: 1px 6px; border-radius: 4px; color: var(--st-text); word-break: break-all; }
 
 /* Toasts */
 .st-toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
