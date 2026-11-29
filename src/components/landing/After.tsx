@@ -233,7 +233,9 @@ export default function After({ onContact }: { onContact: () => void }) {
       <section className="manifesto" ref={manifesto} aria-label="What BBU is">
         <div className="pin">
           <span className="eyebrow">Mission brief</span>
-          <p aria-label={MANIFESTO}>
+          <p>
+            {/* real text for assistive tech; the letter-by-letter ink fill below is visual only */}
+            <span className="sr-only">{MANIFESTO}</span>
             {MANIFESTO.split(" ").map((word, wi) => (
               <Fragment key={wi}>
                 <span className="wd" aria-hidden="true">{[...word].map((c, ci) => <span key={ci} className="ch">{c}</span>)}</span>{" "}
@@ -247,10 +249,11 @@ export default function After({ onContact }: { onContact: () => void }) {
       </section>
 
       {/* ---------- statement stack ---------- */}
-      <section className="stack" ref={stack} aria-label={STACK.join(" ")}>
+      <section className="stack" ref={stack}>
         <div className="pin">
-          <h2 aria-hidden="true">
-            {STACK.map((w, i) => <span key={i} className={`w${i >= 4 ? " accent" : ""}`}><span>{w}</span></span>)}
+          <h2>
+            <span className="sr-only">{STACK.join(" ")}</span>
+            {STACK.map((w, i) => <span key={i} className={`w${i >= 4 ? " accent" : ""}`} aria-hidden="true"><span>{w}</span></span>)}
           </h2>
           <span className="tag-wip">Work in progress</span>
         </div>

@@ -17,7 +17,7 @@ export function LabNav() {
   const path = usePathname();
   return (
     <header className="labnav">
-      <Link href="/" className="labnav-mark" aria-label="BBU home"><BbuMark /><span className="wordmark">Build Break Understand</span></Link>
+      <Link href="/" className="labnav-mark" aria-label="Build Break Understand home"><BbuMark /><span className="wordmark">Build Break Understand</span></Link>
       <nav className="pillnav in-lab" aria-label="Sections">
         <Link href="/?at=orbit" className="orbit" data-magnetic><span aria-hidden="true">←</span> Orbit</Link>
         <ul>

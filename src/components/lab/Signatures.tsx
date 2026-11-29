@@ -154,7 +154,7 @@ export function SolarCalendar({ entries, start }: { entries: { date: string; tit
   }, [entries, start]);
   return (
     <div className="solar">
-      <div className="solar-grid" role="grid" aria-label="Journal entries by day" onMouseLeave={() => setTip(null)}>
+      <div className="solar-grid" role="group" aria-label="Journal entries by day" onMouseLeave={() => setTip(null)}>
         {cells.map((c, i) => {
           const label = `${c.iso}${c.entry ? `: ${c.entry.title}` : c.future ? "" : ": no entry"}`;
           const cls = `cell${c.entry ? " lit" : ""}${c.today ? " today" : ""}${c.future ? " future" : ""}`;

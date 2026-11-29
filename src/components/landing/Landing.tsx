@@ -201,6 +201,17 @@ export default function Landing() {
   return (
     <>
       <div className="track" ref={trackRef} aria-hidden="true" />
+      <nav className="pillnav" aria-label="Sections">
+        <span className="chip"><i className="pulse" aria-hidden="true" />Currently building: this site</span>
+        <ul>
+          {NAV.map((n) => (
+            <li key={n.section}><button type="button" data-magnetic onClick={() => goToModule(n.index)}>{n.section}</button></li>
+          ))}
+        </ul>
+        <button type="button" className="cta" data-magnetic onClick={() => goToModule(CONTACT)}>Say hello</button>
+      </nav>
+
+      <main>
       <Canvas
         className="stage"
         dpr={dpr}
@@ -209,6 +220,7 @@ export default function Landing() {
         camera={{ fov: 38, near: 0.1, far: 3000, position: [0, 0, 200] }}
         onCreated={({ gl }) => gl.setClearColor(0x111315, 1)}
         fallback={<div id="nogl">This site needs WebGL, which this browser has turned off.</div>}
+        role="img"
         aria-label="A stylised planet you can spin with a probe in orbit. Scrolling dives in to a probe made of particles that is built, shattered by a debris strike and opened into a labelled diagram."
       >
         <PerformanceMonitor
@@ -220,16 +232,6 @@ export default function Landing() {
           <Scene />
         </PerformanceMonitor>
       </Canvas>
-
-      <nav className="pillnav" aria-label="Sections">
-        <span className="chip"><i className="pulse" aria-hidden="true" />Currently building: this site</span>
-        <ul>
-          {NAV.map((n) => (
-            <li key={n.section}><button type="button" data-magnetic onClick={() => goToModule(n.index)}>{n.section}</button></li>
-          ))}
-        </ul>
-        <button type="button" className="cta" data-magnetic onClick={() => goToModule(CONTACT)}>Say hello</button>
-      </nav>
 
       <div className="hud" aria-hidden="true">
         <div className="tl"><span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span></div>
@@ -314,6 +316,7 @@ export default function Landing() {
       </aside>
 
       <After onContact={() => goToModule(CONTACT)} />
+      </main>
 
       {warp && (
         <div className="warp" style={{ ["--wx" as string]: `${warp.x}px`, ["--wy" as string]: `${warp.y}px` }} aria-hidden="true">
