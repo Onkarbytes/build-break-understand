@@ -163,7 +163,7 @@ export function Core() {
   return (
     <div className="stage-frame tall core3d" data-rv onPointerDown={() => { if (mod.current) mod.current.IGNITE.n++; }}>
       <RtgScene />
-      <Hud tl="Module 05 · RTG power core" tr="Upcoming · a toy model, 6,000 particles" bl={<>Core heat <b ref={read}>0%</b></>} br="Get close to heat it · click to ignite" />
+      <Hud tl="Module 05 · RTG power core" tr="Upcoming · a toy model, 5,000 particles" bl={<>Core heat <b ref={read}>0%</b></>} br="Get close to heat it · click to ignite" />
     </div>
   );
 }
