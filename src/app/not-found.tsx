@@ -1,0 +1,17 @@
+import Link from "next/link";
+import { Static } from "@/components/lab/Signatures";
+import "./(lab)/lab.css";
+
+export default function NotFound() {
+  return (
+    <main className="lost">
+      <Static />
+      <div className="lost-body">
+        <span className="eyebrow">Error 404 · Telemetry dropout</span>
+        <h1>Lost signal.</h1>
+        <p>Whatever was meant to be at this address isn&apos;t transmitting. It may never have existed, or it moved.</p>
+        <Link href="/?at=orbit" className="hello"><span>Return to orbit</span><i aria-hidden="true">↑</i></Link>
+      </div>
+    </main>
+  );
+}

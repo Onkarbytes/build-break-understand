@@ -1,0 +1,86 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
+import BbuMark from "@/components/BbuMark";
+
+const LINKS = [
+  { href: "/projects", label: "Projects" },
+  { href: "/research", label: "Research" },
+  { href: "/journal", label: "Journal" },
+  { href: "/about", label: "About" },
+];
+
+/** Top bar on every module page: monogram, section links, "Return to orbit" and contact. */
+export function LabNav() {
+  const path = usePathname();
+  return (
+    <header className="labnav">
+      <Link href="/" className="labnav-mark" aria-label="BBU home"><BbuMark /><span className="wordmark">Build Break Understand</span></Link>
+      <nav className="pillnav in-lab" aria-label="Sections">
+        <Link href="/?at=orbit" className="orbit" data-magnetic><span aria-hidden="true">←</span> Orbit</Link>
+        <ul>
+          {LINKS.map((l) => (
+            <li key={l.href}><Link href={l.href} aria-current={path.startsWith(l.href) ? "page" : undefined} data-magnetic>{l.label}</Link></li>
+          ))}
+        </ul>
+        <Link href="/contact" className="cta" data-magnetic aria-current={path.startsWith("/contact") ? "page" : undefined}>Say hello</Link>
+      </nav>
+    </header>
+  );
+}
+
+/**
+ * Entry wipe. If the visitor arrived from the probe, the page opens as a circle growing from the module
+ * they clicked (position stored by the landing); otherwise it rises in from below.
+ */
+export function FlyIn({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    let from: { x: number; y: number } | null = null;
+    try { const raw = sessionStorage.getItem("bbu:fly"); if (raw) { from = JSON.parse(raw); sessionStorage.removeItem("bbu:fly"); } } catch { /* storage blocked */ }
+    let t: ReturnType<typeof setTimeout> | undefined;
+    if (from) {
+      el.style.setProperty("--ox", `${from.x}px`); el.style.setProperty("--oy", `${from.y}px`); el.classList.add("from-probe");
+      document.documentElement.classList.add("fly-blue");
+      t = setTimeout(() => document.documentElement.classList.remove("fly-blue"), 1400);
+    }
+    const r = requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("entered")));
+    return () => { cancelAnimationFrame(r); if (t) clearTimeout(t); document.documentElement.classList.remove("fly-blue"); };
+  }, []);
+  return <div className="flyin" ref={ref}>{children}</div>;
+}
+
+/** Magnetic pull on [data-magnetic] controls, as on the landing (fine pointers only). */
+export function Magnetic() {
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: fine)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let px = -999, py = -999, raf = 0;
+    const move = (e: PointerEvent) => { px = e.clientX; py = e.clientY; };
+    const tick = () => {
+      document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
+        const r = m.getBoundingClientRect(), dx = px - (r.left + r.width / 2), dy = py - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy), reach = Math.max(r.width, r.height) * 0.9, k = d < reach ? (1 - d / reach) * 0.3 : 0;
+        m.style.transform = k ? `translate3d(${dx * k}px, ${dy * k}px, 0)` : "";
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", move); };
+  }, []);
+  return null;
+}
+
+/** Adds .in to [data-rv] elements as they scroll into view. */
+export function Reveals() {
+  const path = usePathname();
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.15 });
+    document.querySelectorAll("[data-rv]").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [path]);
+  return null;
+}

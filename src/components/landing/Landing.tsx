@@ -1,0 +1,312 @@
+"use client";
+
+import { Canvas } from "@react-three/fiber";
+import { useRouter } from "next/navigation";
+import Lenis from "lenis";
+import { useCallback, useEffect, useRef, useState } from "react";
+import BbuMark from "@/components/BbuMark";
+import { MODULES } from "@/lib/probe";
+import { S } from "./state";
+import After from "./After";
+import Scene from "./scene/Scene";
+
+/** Nav entries map to probe modules; choosing one flies to the exploded view and opens that module. */
+const NAV = ["Projects", "Research", "Journal", "About"].map((section) => ({ section, index: MODULES.findIndex((m) => m.section === section) }));
+const CONTACT = MODULES.findIndex((m) => m.section === "Contact");
+
+/** One line of a split-text reveal. */
+function Ln({ children, as: Tag = "span", className }: { children: React.ReactNode; as?: "span" | "small"; className?: string }) {
+  return <span className={`ln${className ? ` ${className}` : ""}`}><Tag>{children}</Tag></span>;
+}
+
+export default function Landing() {
+  const [panel, setPanel] = useState<number | null>(null);
+  const [booted, setBooted] = useState(false);
+  const [curtain, setCurtain] = useState(false);
+  const bootRef = useRef<HTMLSpanElement>(null);
+  const cursorRef = useRef<HTMLDivElement>(null);
+  const cursorLabel = useRef<HTMLSpanElement>(null);
+  const lenisRef = useRef<Lenis | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [loop, setLoop] = useState<"always" | "never">("always");
+  const [warp, setWarp] = useState<{ x: number; y: number; i: number } | null>(null);
+  const router = useRouter();
+  const reg = useCallback((id: string) => (el: HTMLElement | null) => { S.dom[id] = el; }, []);
+
+  /** Fly to the exploded view and open a module once it is on screen. */
+  const goToModule = useCallback((index: number) => {
+    S.pendingModule = index;
+    const max = (trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight) - window.innerHeight;
+    if (lenisRef.current) lenisRef.current.scrollTo(max * 0.95, { duration: S.reduced ? 0 : 2.4 });
+    else window.scrollTo({ top: max * 0.95, behavior: S.reduced ? "auto" : "smooth" });
+  }, []);
+
+  /**
+   * Leave for a module's page: the camera pushes into that part, a signal-blue circle blooms from its
+   * anchor, and the page then grows out of the same point (FlyIn on the lab side reads the position).
+   */
+  const enterModule = useCallback((i: number) => {
+    const dot = S.labels[i]?.dot;
+    const x = dot ? Number(dot.getAttribute("cx")) || window.innerWidth / 2 : window.innerWidth / 2;
+    const y = dot ? Number(dot.getAttribute("cy")) || window.innerHeight / 2 : window.innerHeight / 2;
+    try { sessionStorage.setItem("bbu:fly", JSON.stringify({ x: Math.round(x), y: Math.round(y) })); } catch { /* storage blocked */ }
+    S.flyIdx = i; S.fly = 0;
+    setPanel(null);
+    setWarp({ x, y, i });
+    lenisRef.current?.stop();
+    setTimeout(() => router.push(`/${MODULES[i].slug}`), S.reduced ? 0 : 1250);
+  }, [router]);
+
+  useEffect(() => { if (panel !== null) router.prefetch(`/${MODULES[panel].slug}`); }, [panel, router]);
+
+  // coming back with "Return to orbit" (/?at=orbit): skip the preloader, land on the exploded view
+  const atOrbit = useRef(false);
+  useEffect(() => {
+    S.flyIdx = -1; S.fly = 0; S.hover = -1; S.pendingModule = -1;
+    if (new URLSearchParams(window.location.search).get("at") !== "orbit") return;
+    atOrbit.current = true;
+    window.history.replaceState(null, "", "/");
+    const max = (trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight) - window.innerHeight;
+    window.scrollTo(0, max * 0.95);
+    lenisRef.current?.scrollTo(max * 0.95, { immediate: true });
+    S.progTarget = S.prog = 0.95;
+  }, []);
+
+  // smooth scroll (Lenis), pointer input, keyboard
+  useEffect(() => {
+    S.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let lenis: Lenis | null = null, raf = 0;
+    if (!S.reduced) {
+      lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, touchMultiplier: 1.4 });
+      lenisRef.current = lenis;
+      lenis.on("scroll", (l: Lenis) => { S.scrollV = l.velocity; });
+      const loop = (t: number) => { lenis?.raf(t); raf = requestAnimationFrame(loop); };
+      raf = requestAnimationFrame(loop);
+    }
+    const readScroll = () => {
+      // the probe sequence owns the scroll track; the content below scrolls over it
+      const trackH = trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight;
+      const max = trackH - window.innerHeight;
+      S.progTarget = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      // stop rendering WebGL once the content fully covers the stage
+      setLoop(window.scrollY > trackH + window.innerHeight * 0.1 ? "never" : "always");
+      if (S.pendingModule >= 0 && S.progTarget > 0.9) { setPanel(S.pendingModule); S.hover = S.pendingModule; S.pendingModule = -1; }
+    };
+    const move = (e: PointerEvent) => {
+      S.mouse.nx = (e.clientX / window.innerWidth) * 2 - 1;
+      S.mouse.ny = -(e.clientY / window.innerHeight) * 2 + 1;
+      S.mouse.inside = true;
+      S.pointer.x = e.clientX; S.pointer.y = e.clientY;
+      if (S.drag.on) {
+        const dx = e.clientX - S.drag.x, dy = e.clientY - S.drag.y;
+        S.drag.x = e.clientX; S.drag.y = e.clientY;
+        S.drag.vy = dx * 0.006;
+        S.spin.y += dx * 0.006;
+        S.drag.rx = Math.max(-0.9, Math.min(0.9, S.drag.rx + dy * 0.004));
+      }
+    };
+    const down = (e: PointerEvent) => {
+      if (S.past || (e.target as HTMLElement).closest("button, a, aside, nav, .after")) return;
+      move(e);
+      if (S.phase === 2) S.strike = true;
+      else if (S.prog < 0.05) { S.drag.on = true; S.drag.x = e.clientX; S.drag.y = e.clientY; }
+    };
+    const up = () => { S.drag.on = false; };
+    const leave = () => { S.mouse.inside = false; };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(null); };
+    readScroll();
+    window.addEventListener("scroll", readScroll, { passive: true });
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    document.addEventListener("pointerleave", leave);
+    document.addEventListener("keydown", key);
+    return () => {
+      cancelAnimationFrame(raf); lenis?.destroy(); lenisRef.current = null;
+      window.removeEventListener("scroll", readScroll);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      document.removeEventListener("pointerleave", leave);
+      document.removeEventListener("keydown", key);
+    };
+  }, []);
+
+  // context cursor + magnetic controls (fine pointers only)
+  useEffect(() => {
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    document.body.classList.add("has-cursor");
+    let raf = 0, cx = -100, cy = -100, size = 10;
+    const tick = () => {
+      const el = cursorRef.current, lbl = cursorLabel.current;
+      const t = document.elementFromPoint(S.pointer.x, S.pointer.y) as HTMLElement | null;
+      const overControl = !!t?.closest("button, a");
+      const hint = overControl ? "Open" : S.drag.on ? "Drag" : S.cursorHint;
+      cx += (S.pointer.x - cx) * (S.reduced ? 1 : 0.22);
+      cy += (S.pointer.y - cy) * (S.reduced ? 1 : 0.22);
+      const target = hint === "Strike" ? 46 : hint ? 64 : 10;
+      size += (target - size) * 0.18;
+      if (el) {
+        el.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+        el.style.setProperty("--s", `${size}px`);
+        el.dataset.mode = hint ? hint.toLowerCase() : "dot";
+        el.classList.toggle("pressed", S.drag.on);
+      }
+      if (lbl && lbl.textContent !== hint) lbl.textContent = hint;
+      // magnetic pull on marked controls
+      document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
+        const r = m.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
+        const dx = S.pointer.x - mx, dy = S.pointer.y - my, d = Math.hypot(dx, dy), reach = Math.max(r.width, r.height) * 0.9;
+        const k = d < reach ? (1 - d / reach) * 0.35 : 0;
+        m.style.transform = k ? `translate3d(${dx * k}px, ${dy * k}px, 0)` : "";
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); document.body.classList.remove("has-cursor"); };
+  }, []);
+
+  // preloader: draw the mark, count the particle field, then lift the curtain
+  useEffect(() => {
+    const t0 = performance.now(), dur = S.reduced || atOrbit.current ? 0 : 1600;
+    const total = Math.min(window.innerWidth, window.innerHeight) < 700 ? 38000 : 76000;
+    let raf = 0, done: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      const t = Math.min(1, (performance.now() - t0) / Math.max(1, dur));
+      if (bootRef.current) bootRef.current.textContent = Math.round(total * (1 - Math.pow(1 - t, 3))).toLocaleString("en-US");
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else { setCurtain(true); done = setTimeout(() => { setBooted(true); S.booted = true; S.dom.c0?.classList.add("in"); }, S.reduced || atOrbit.current ? 0 : 900); }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); if (done) clearTimeout(done); };
+  }, []);
+
+  const mod = panel === null ? null : MODULES[panel];
+
+  return (
+    <>
+      <div className="track" ref={trackRef} aria-hidden="true" />
+      <Canvas
+        className="stage"
+        dpr={[1, 2]}
+        frameloop={loop}
+        gl={{ antialias: false, powerPreference: "high-performance" }}
+        camera={{ fov: 38, near: 0.1, far: 3000, position: [0, 0, 200] }}
+        onCreated={({ gl }) => gl.setClearColor(0x111315, 1)}
+        fallback={<div id="nogl">This site needs WebGL, which this browser has turned off.</div>}
+        aria-label="A stylised planet you can spin with a probe in orbit. Scrolling dives in to a probe made of particles that is built, shattered by a debris strike and opened into a labelled diagram."
+      >
+        <Scene />
+      </Canvas>
+
+      <nav className="pillnav" aria-label="Sections">
+        <span className="chip"><i className="pulse" aria-hidden="true" />Currently building: this site</span>
+        <ul>
+          {NAV.map((n) => (
+            <li key={n.section}><button type="button" data-magnetic onClick={() => goToModule(n.index)}>{n.section}</button></li>
+          ))}
+        </ul>
+        <button type="button" className="cta" data-magnetic onClick={() => goToModule(CONTACT)}>Say hello</button>
+      </nav>
+
+      <div className="hud" aria-hidden="true">
+        <div className="tl"><span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span></div>
+        <div className="tr">
+          <span>Sim t <span className="num" ref={reg("t")}>0.00</span>s</span>
+          <span className="hide-sm"><span className="num" ref={reg("n")}>0</span> particles · <span className="num" ref={reg("s")}>0</span> shards</span>
+          <span>Uplink <span className="num" ref={reg("link")}>—</span></span>
+          <span><span className="num" ref={reg("fps")}>0</span> fps</span>
+        </div>
+        <div className="bl">
+          <div className="acts">
+            {["01 Build", "02 Break", "03 Understand"].map((label, i) => (
+              <div className="act" key={label} ref={reg(`act${i}`)}><span>{label}</span><div className="bar"><i ref={reg(`bar${i}`)} /></div></div>
+            ))}
+          </div>
+        </div>
+        <div className="br"><span ref={reg("hint")}>Drag the planet · scroll to dive in</span><span>Prototype 0.3</span></div>
+      </div>
+
+      <section className="copy" id="c0" ref={reg("c0")}>
+        <span className="eyebrow"><Ln>An independent engineering journey</Ln></span>
+        <h1><Ln>Build.</Ln><Ln>Break.</Ln><Ln>Understand<em>.</em></Ln></h1>
+      </section>
+      <section className="copy actcopy" id="c1" ref={reg("c1")} style={{ opacity: 0 }}>
+        <span className="eyebrow"><Ln>Act 01</Ln></span>
+        <h2><Ln>Build</Ln><Ln as="small">things worth understanding.</Ln></h2>
+        <p><Ln>Every particle has a home. The probe assembles module by module: bus, propulsion, instruments, power, and finally the antenna.</Ln></p>
+        <span className="hint"><Ln>Assembly <span className="num" ref={reg("asm")}>0</span>%</Ln></span>
+      </section>
+      <section className="copy actcopy" id="c2" ref={reg("c2")} style={{ opacity: 0 }}>
+        <span className="eyebrow"><Ln>Act 02</Ln></span>
+        <h2><Ln>Break</Ln><Ln as="small">things worth questioning.</Ln></h2>
+        <p><Ln>Scenario: a piece of orbital debris strikes the starboard wing. The probe is now a few hundred fragments, each on its own trajectory. Swipe to push them. Click to strike again.</Ln></p>
+        <span className="hint"><Ln><span className="num" ref={reg("mov")}>0</span> shards in motion · peak <span className="num" ref={reg("v")}>0.0</span> u/s</Ln></span>
+      </section>
+      <section className="copy actcopy" id="c3" ref={reg("c3")} style={{ opacity: 0 }}>
+        <span className="eyebrow"><Ln>Act 03</Ln></span>
+        <h2><Ln>Understand</Ln><Ln as="small">things worth sharing.</Ln></h2>
+        <p><Ln>The fragments return as an exploded view. Each module is a door into the lab.</Ln></p>
+      </section>
+
+      <div id="labels" ref={reg("labels")} style={{ opacity: 0 }}>
+        <svg>
+          {MODULES.map((m, i) => (
+            <g key={m.part}>
+              <line ref={(el) => { S.labels[i] = { ...(S.labels[i] ?? { el: null, dot: null }), line: el }; }} />
+              <circle r="3.5" ref={(el) => { S.labels[i] = { ...(S.labels[i] ?? { el: null, line: null }), dot: el }; }} />
+            </g>
+          ))}
+        </svg>
+        {MODULES.map((m, i) => (
+          <button
+            key={m.part}
+            type="button"
+            className="tag"
+            tabIndex={-1}
+            ref={(el) => { S.labels[i] = { ...(S.labels[i] ?? { line: null, dot: null }), el }; }}
+            onMouseEnter={() => { S.hover = i; }}
+            onFocus={() => { S.hover = i; }}
+            onMouseLeave={() => { if (S.hover === i && panel !== i) S.hover = -1; }}
+            onBlur={() => { if (S.hover === i && panel !== i) S.hover = -1; }}
+            onClick={() => setPanel(i)}
+          >
+            <span className="pn">{m.part}</span>
+            <span className="sn">{m.section}{m.upcoming && <span className="up">Upcoming</span>}</span>
+          </button>
+        ))}
+      </div>
+
+      <aside id="panel" hidden={!mod} aria-live="polite">
+        {mod && (
+          <>
+            <span className="pn">{mod.part}{mod.upcoming ? " · Upcoming" : ""}</span>
+            <h3>{mod.section}</h3>
+            <p>{mod.description}</p>
+            <div className="panel-row">
+              <a className="enter" href={`/${mod.slug}`} data-magnetic onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); enterModule(panel!); }}>Enter {mod.section} <i aria-hidden="true">→</i></a>
+              <button type="button" onClick={() => { setPanel(null); S.hover = -1; }}>Close</button>
+            </div>
+          </>
+        )}
+      </aside>
+
+      <After onContact={() => goToModule(CONTACT)} />
+
+      {warp && (
+        <div className="warp" style={{ ["--wx" as string]: `${warp.x}px`, ["--wy" as string]: `${warp.y}px` }} aria-hidden="true">
+          <span className="warp-t"><small>{MODULES[warp.i].part}</small>{MODULES[warp.i].section}</span>
+        </div>
+      )}
+
+      <div className="cursor" ref={cursorRef} aria-hidden="true"><span ref={cursorLabel} /></div>
+
+      <div id="boot" className={`${curtain ? "lift" : ""} ${booted ? "gone" : ""}`} aria-hidden="true">
+        <BbuMark className="logo" />
+        <div className="meta"><span>Assembling particle field</span><span className="big" ref={bootRef}>0</span></div>
+      </div>
+    </>
+  );
+}

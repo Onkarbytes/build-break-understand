@@ -1,0 +1,13 @@
+---
+title: Project name
+date: 2026-12-01
+summary: One sentence on what it is and why it exists.
+status: building
+discipline: AI / ML
+tags: [python, pytorch]
+links:
+  - Source | https://github.com/Onkarbytes/your-repo
+draft: true
+---
+
+What it does, how it works, what broke, what you understood.

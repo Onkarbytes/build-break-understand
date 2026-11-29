@@ -1,0 +1,214 @@
+"use client";
+
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { PLANET_PARKED, PLANET_RADIUS } from "@/lib/planet";
+import { ANCHOR, buildProbe, EXPLODE, MODULES } from "@/lib/probe";
+import { R } from "@/lib/random";
+import { SIGNAL_GLSL } from "@/lib/brand";
+import { S } from "../state";
+
+const vertexShader = /* glsl */ `
+  uniform float uBuild, uUnd, uHover, uShardN, uSize, uPix, uMouseOn;
+  uniform sampler2D uShards; uniform vec3 uPartOff[6]; uniform vec3 uMouse;
+  attribute vec3 aStart, aColor, aCenter, aAxis; attribute float aPart, aRand, aSid;
+  varying vec3 vColor; varying float vAlpha;
+  vec3 rot(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }
+  void main() {
+    // staggered launch: modules in order, particles jittered within a module
+    float d = aPart / 6.0 * 0.55 + aRand * 0.22;
+    float l = clamp((uBuild - d) / 0.23, 0.0, 1.0);
+    float e = l * l * (3.0 - 2.0 * l);
+    // rigid shard transform from the physics texture: xyz offset, w rotation angle
+    vec4 sh = texture2D(uShards, vec2((aSid + 0.5) / uShardN, 0.5));
+    vec3 local = aCenter + rot(position - aCenter, aAxis, sh.w) + sh.xyz;
+    vec3 off = vec3(0.0); int pi = int(aPart + 0.5);
+    for (int i = 0; i < 6; i++) { if (i == pi) off = uPartOff[i]; }
+    if (pi == 3) off.x *= sign(position.x);
+    vec3 p = mix(aStart, local + off, e) + vec3(sin(aRand * 50.0), 1.0, cos(aRand * 50.0)) * sin(l * 3.14159) * (2.0 + aRand * 4.0);
+    vec3 dm = p - uMouse; float dist = length(dm);
+    p += dm / (dist + 0.0001) * uMouseOn * 0.32 * exp(-dist * dist * 2.5);
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    float since = uBuild - d - 0.23;
+    float fl = since > 0.0 ? exp(-since * 22.0) : 0.0;
+    float hov = (1.0 - step(0.5, abs(aPart - uHover))) * uUnd;
+    vec3 lime = ${SIGNAL_GLSL};
+    vec3 col = mix(aColor, lime, fl * 0.95);
+    col = mix(col, lime, hov * 0.9);
+    col = mix(col, vec3(0.47, 0.49, 0.5), clamp(length(sh.xyz) * 0.12, 0.0, 0.45));
+    vColor = col;
+    vAlpha = (0.55 + hov * 0.3) * smoothstep(0.0, 0.04, l);
+    gl_PointSize = min(uSize * uPix * (1.0 + hov * 0.5) / -mv.z, 5.0 * uPix);
+  }`;
+const fragmentShader = /* glsl */ `
+  varying vec3 vColor; varying float vAlpha;
+  void main() {
+    vec2 q = gl_PointCoord - 0.5; float r = dot(q, q); if (r > 0.25) discard;
+    gl_FragColor = vec4(vColor * smoothstep(0.25, 0.0, r) * vAlpha, 1.0);
+  }`;
+
+/** The probe as particles: launch from the planet, rigid-shard physics for the Break act, labels for Understand. */
+export default function ProbeParticles() {
+  const { camera, gl, size } = useThree();
+  const small = Math.min(window.innerWidth, window.innerHeight) < 700;
+  const count = small ? 38000 : 76000;
+
+  const sim = useMemo(() => {
+    const cloud = buildProbe(count);
+    const NS = cloud.shards.length;
+    // launch sites on the planet's day side, under the parked probe
+    const start = new Float32Array(count * 3), toProbe = PLANET_PARKED.clone().negate().normalize(), v = new THREE.Vector3();
+    for (let i = 0; i < count; i++) {
+      do { v.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1); } while (v.lengthSq() > 1 || v.lengthSq() < 0.01 || v.clone().normalize().dot(toProbe) < 0.55);
+      v.normalize().multiplyScalar(PLANET_RADIUS * 1.02).add(PLANET_PARKED);
+      start.set([v.x, v.y, v.z], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(cloud.target, 3));
+    geo.setAttribute("aStart", new THREE.BufferAttribute(start, 3));
+    geo.setAttribute("aColor", new THREE.BufferAttribute(cloud.color, 3));
+    geo.setAttribute("aCenter", new THREE.BufferAttribute(cloud.center, 3));
+    geo.setAttribute("aAxis", new THREE.BufferAttribute(cloud.axis, 3));
+    geo.setAttribute("aPart", new THREE.BufferAttribute(cloud.part, 1));
+    geo.setAttribute("aRand", new THREE.BufferAttribute(cloud.rand, 1));
+    geo.setAttribute("aSid", new THREE.BufferAttribute(cloud.shardId, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 200);
+    const data = new Float32Array(NS * 4);
+    const tex = new THREE.DataTexture(data, NS, 1, THREE.RGBAFormat, THREE.FloatType);
+    tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true;
+    const partOff = MODULES.map(() => new THREE.Vector3());
+    const mat = new THREE.ShaderMaterial({
+      vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {
+        uBuild: { value: 0 }, uUnd: { value: 0 }, uHover: { value: -1 }, uShards: { value: tex }, uShardN: { value: NS },
+        uPartOff: { value: partOff }, uMouse: { value: new THREE.Vector3(99, 99, 99) }, uMouseOn: { value: 0 },
+        uSize: { value: small ? 24 : 19 }, uPix: { value: 1 },
+      },
+    });
+    return {
+      cloud, NS, geo, mat, tex, data, partOff,
+      off: new Float32Array(NS * 3), vel: new Float32Array(NS * 3), ang: new Float32Array(NS), angV: new Float32Array(NS),
+      exploded: false, prevMouse: null as THREE.Vector3 | null,
+      ray: new THREE.Raycaster(), plane: new THREE.Plane(), dir: new THREE.Vector3(), proj: new THREE.Vector3(), mw: new THREE.Vector3(),
+    };
+  }, [count, small]);
+
+  useEffect(() => {
+    // next frame: on a client-side return to "/" the canvas can mount before the HUD spans register
+    const r = requestAnimationFrame(() => {
+      if (S.dom.n) S.dom.n.textContent = count.toLocaleString("en-US");
+      if (S.dom.s) S.dom.s.textContent = sim.NS.toLocaleString("en-US");
+    });
+    return () => { cancelAnimationFrame(r); sim.geo.dispose(); sim.mat.dispose(); sim.tex.dispose(); };
+  }, [count, sim]);
+
+  const blast = (cx: number, cy: number, cz: number, radius: number, power: number) => {
+    const { shards } = sim.cloud, { off, vel, angV } = sim;
+    for (let i = 0; i < sim.NS; i++) {
+      const C = shards[i].c;
+      const px = C[0] + off[i * 3] - cx, py = C[1] + off[i * 3 + 1] - cy, pz = C[2] + off[i * 3 + 2] - cz;
+      const d = Math.hypot(px, py, pz) + 0.0001;
+      if (d > radius) continue;
+      const f = power * (1 - d / radius) * (0.6 + R() * 0.8);
+      vel[i * 3] += (px / d) * f; vel[i * 3 + 1] += (py / d) * f + R() * f * 0.3; vel[i * 3 + 2] += (pz / d) * f;
+      angV[i] += (R() - 0.5) * f * 1.6;
+    }
+  };
+
+  useFrame((_, rawDt) => {
+    const dt = Math.min(rawDt, 1 / 30);
+    const { off, vel, ang, angV, data, cloud, mat } = sim;
+    const p = S.prog, free = S.phase === 2;
+    mat.uniforms.uPix.value = gl.getPixelRatio();
+
+    // pointer in world space, on a plane through the origin facing the camera
+    let mw: THREE.Vector3 | null = null;
+    if (S.mouse.inside) {
+      sim.ray.setFromCamera(new THREE.Vector2(S.mouse.nx, S.mouse.ny), camera);
+      camera.getWorldDirection(sim.dir);
+      sim.plane.setFromNormalAndCoplanarPoint(sim.dir, new THREE.Vector3(0, 0, 0));
+      mw = sim.ray.ray.intersectPlane(sim.plane, sim.mw);
+    }
+    let mvx = 0, mvy = 0, mvz = 0, mspd = 0;
+    if (mw && sim.prevMouse && dt > 0) { mvx = (mw.x - sim.prevMouse.x) / dt; mvy = (mw.y - sim.prevMouse.y) / dt; mvz = (mw.z - sim.prevMouse.z) / dt; mspd = Math.hypot(mvx, mvy, mvz); }
+    sim.prevMouse = mw ? mw.clone() : null;
+
+    // debris strike on the starboard wing when the Break act begins
+    if (p > 0.42 && !sim.exploded) { sim.exploded = true; blast(2.6, 0.4, 1.4, 9, 5.5); blast(0, 0, 0, 4, 1.5); if (p < 0.6) S.impact = 1; }
+    if (p < 0.36) sim.exploded = false;
+    if (S.strike) { S.strike = false; if (mw && free) { blast(mw.x, mw.y, mw.z, 2.2, 6); S.impact = Math.max(S.impact, 0.6); } }
+
+    // rigid shards: free flight with drag in Break, critically damped springs home otherwise
+    const drag = Math.pow(free ? 0.99 : 0.86, dt * 60), spring = free ? 0 : 38;
+    let moving = 0, peak = 0;
+    for (let i = 0; i < sim.NS; i++) {
+      const o = i * 3, C = cloud.shards[i].c;
+      if (free && mw && mspd > 0.4) {
+        const dx = C[0] + off[o] - mw.x, dy = C[1] + off[o + 1] - mw.y, dz = C[2] + off[o + 2] - mw.z, dd = dx * dx + dy * dy + dz * dz;
+        if (dd < 0.9) { const f = (1 - dd / 0.9) * 0.09; vel[o] += mvx * f; vel[o + 1] += mvy * f; vel[o + 2] += mvz * f; angV[i] += (R() - 0.5) * mspd * f; }
+      }
+      if (spring) { vel[o] -= off[o] * spring * dt; vel[o + 1] -= off[o + 1] * spring * dt; vel[o + 2] -= off[o + 2] * spring * dt; angV[i] -= ang[i] * spring * dt; }
+      else {
+        const L = Math.hypot(C[0] + off[o], C[1] + off[o + 1], C[2] + off[o + 2]);
+        if (L > 11) { const pull = ((L - 11) * 1.5 * dt) / L; vel[o] -= (C[0] + off[o]) * pull; vel[o + 1] -= (C[1] + off[o + 1]) * pull; vel[o + 2] -= (C[2] + off[o + 2]) * pull; }
+      }
+      vel[o] *= drag; vel[o + 1] *= drag; vel[o + 2] *= drag; angV[i] *= free ? drag : 0.8;
+      off[o] += vel[o] * dt; off[o + 1] += vel[o + 1] * dt; off[o + 2] += vel[o + 2] * dt; ang[i] += angV[i] * dt;
+      const sp = Math.hypot(vel[o], vel[o + 1], vel[o + 2]);
+      if (sp > 0.08) moving++;
+      if (sp > peak) peak = sp;
+      data[i * 4] = off[o]; data[i * 4 + 1] = off[o + 1]; data[i * 4 + 2] = off[o + 2]; data[i * 4 + 3] = ang[i];
+    }
+    sim.tex.needsUpdate = true;
+
+    const und = S.und;
+    sim.partOff.forEach((v, i) => v.set(EXPLODE[i][0] * und, EXPLODE[i][1] * und, EXPLODE[i][2] * und));
+    const u = mat.uniforms;
+    u.uBuild.value = S.build; u.uUnd.value = und; u.uHover.value = S.hover;
+    if (mw && !free) { u.uMouse.value.copy(mw); u.uMouseOn.value += (1 - u.uMouseOn.value) * 0.1; } else u.uMouseOn.value *= 0.9;
+    if (S.dom.mov) S.dom.mov.textContent = String(moving);
+    if (S.dom.v) S.dom.v.textContent = peak.toFixed(1);
+
+    // labels: project anchors, stack per side, draw leader lines
+    const labelsEl = S.dom.labels, show = und > 0.6;
+    if (labelsEl) { labelsEl.style.opacity = String(Math.max(0, (und - 0.6) / 0.4)); labelsEl.style.pointerEvents = show ? "" : "none"; }
+    if (und <= 0.01) return;
+    const W = size.width, H = size.height, narrow = W < 640;
+    const colL = narrow ? 16 : Math.max(40, W * 0.5 - 680), colR = narrow ? W - 16 : Math.min(W - 40, W * 0.5 + 680);
+    const placed = ANCHOR.map((A, i) => {
+      const E = EXPLODE[i];
+      sim.proj.set(A[0] + E[0] * und, A[1] + E[1] * und, A[2] + E[2] * und);
+      (S.anchors[i] ??= new THREE.Vector3()).copy(sim.proj);
+      sim.proj.project(camera);
+      const ax = (sim.proj.x * 0.5 + 0.5) * W, ay = (-sim.proj.y * 0.5 + 0.5) * H;
+      return { i, ax, ay, side: narrow ? -1 : ax < W * 0.5 ? -1 : 1, ly: ay };
+    });
+    if (narrow) [...placed].sort((a, b) => a.ay - b.ay).forEach((q, n) => { q.ly = H - 110 - (5 - n) * 46; });
+    else [-1, 1].forEach((sd) => {
+      const col = placed.filter((q) => q.side === sd).sort((a, b) => a.ay - b.ay);
+      let minY = 120;
+      col.forEach((q) => { q.ly = Math.max(q.ly, minY); minY = q.ly + 66; });
+      let maxY = H - 110;
+      for (let c = col.length - 1; c >= 0; c--) { col[c].ly = Math.min(col[c].ly, maxY); maxY = col[c].ly - 66; }
+    });
+    placed.forEach((q) => {
+      const L = S.labels[q.i]; if (!L?.el) return;
+      const tw = L.el.offsetWidth, left = q.side < 0, hot = S.hover === q.i;
+      L.el.tabIndex = show ? 0 : -1;
+      L.el.classList.toggle("right", left && !narrow);
+      L.el.classList.toggle("hot", hot);
+      L.el.style.left = `${left ? colL : colR - tw}px`;
+      L.el.style.top = `${q.ly}px`;
+      if (L.line) {
+        L.line.setAttribute("x1", String(q.ax)); L.line.setAttribute("y1", String(q.ay));
+        L.line.setAttribute("x2", String(left ? colL + tw + 10 : colR - tw - 10)); L.line.setAttribute("y2", String(q.ly));
+        L.line.setAttribute("class", hot ? "hot" : "");
+      }
+      if (L.dot) { L.dot.setAttribute("cx", String(q.ax)); L.dot.setAttribute("cy", String(q.ay)); L.dot.setAttribute("class", hot ? "hot" : ""); }
+    });
+  });
+
+  return <points geometry={sim.geo} material={sim.mat} frustumCulled={false} />;
+}
