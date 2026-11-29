@@ -71,6 +71,11 @@
 .index-row:hover, .index-row:focus-visible { color: var(--on-signal); }
 .index-row:hover .ix-n, .index-row:hover .ix-d, .index-row:hover .ix-m, .index-row:focus-visible .ix-n, .index-row:focus-visible .ix-d, .index-row:focus-visible .ix-m { color: var(--on-signal); }
 .index-row:hover .ix-a { transform: rotate(45deg); }
+/* reduced motion: the row still fills blue on hover/focus (colour carries the state), but nothing slides or spins */
+@media (prefers-reduced-motion: reduce) {
+  .index-row::before, .index-row .ix-t, .index-row .ix-a { transition: none; }
+  .index-row:hover .ix-t, .index-row:hover .ix-a { transform: none; }
+}
 @media (max-width: 760px) {
   .index-row { grid-template-columns: 1fr auto; gap: 8px 12px; }
   .ix-n { display: none; }
@@ -134,6 +139,7 @@
 .ch-a { grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 28px; transition: transform .35s; }
 .channels a:hover .ch-l, .channels a:focus-visible .ch-l { color: var(--signal-text); }
 .channels a:hover .ch-a { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .ch-a { transition: none; } .channels a:hover .ch-a { transform: none; } }
 
 /* ---------- entry article ---------- */
 .entry { padding: calc(110px + 4vh) 0 10vh; }
