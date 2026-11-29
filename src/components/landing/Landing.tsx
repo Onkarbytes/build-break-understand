@@ -1,5 +1,6 @@
 "use client";
 
+import { PerformanceMonitor } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useRouter } from "next/navigation";
 import Lenis from "lenis";
@@ -13,6 +14,16 @@ import Scene from "./scene/Scene";
 /** Nav entries map to probe modules; choosing one flies to the exploded view and opens that module. */
 const NAV = ["Projects", "Research", "Journal", "About"].map((section) => ({ section, index: MODULES.findIndex((m) => m.section === section) }));
 const CONTACT = MODULES.findIndex((m) => m.section === "Contact");
+
+/**
+ * Pixel-ratio budget. Full DPR 2 on an integrated GPU (Iris Xe, 1440x900) ran the scene at ~23 fps,
+ * so the stage renders at most 1.5x and a PerformanceMonitor walks it between 1x and the cap.
+ */
+const DPR_CAP = 1.5;
+const dprFor = (factor: number) => {
+  const cap = Math.min(typeof window === "undefined" ? 1 : window.devicePixelRatio || 1, DPR_CAP);
+  return 1 + (cap - 1) * factor; // factor moves in steps of 0.5: 1x, halfway, cap
+};
 
 /** One line of a split-text reveal. */
 function Ln({ children, as: Tag = "span", className }: { children: React.ReactNode; as?: "span" | "small"; className?: string }) {
@@ -30,6 +41,8 @@ export default function Landing() {
   const trackRef = useRef<HTMLDivElement>(null);
   const [loop, setLoop] = useState<"always" | "never">("always");
   const [warp, setWarp] = useState<{ x: number; y: number; i: number } | null>(null);
+  // start at 1x; the monitor steps up (1.25x, then the 1.5x cap) only while frames hold ~60 fps
+  const [dpr, setDpr] = useState(1);
   const router = useRouter();
   const reg = useCallback((id: string) => (el: HTMLElement | null) => { S.dom[id] = el; }, []);
 
@@ -190,7 +203,7 @@ export default function Landing() {
       <div className="track" ref={trackRef} aria-hidden="true" />
       <Canvas
         className="stage"
-        dpr={[1, 2]}
+        dpr={dpr}
         frameloop={loop}
         gl={{ antialias: false, powerPreference: "high-performance" }}
         camera={{ fov: 38, near: 0.1, far: 3000, position: [0, 0, 200] }}
@@ -198,7 +211,14 @@ export default function Landing() {
         fallback={<div id="nogl">This site needs WebGL, which this browser has turned off.</div>}
         aria-label="A stylised planet you can spin with a probe in orbit. Scrolling dives in to a probe made of particles that is built, shattered by a debris strike and opened into a labelled diagram."
       >
-        <Scene />
+        <PerformanceMonitor
+          factor={0} step={0.5} ms={200} iterations={8} flipflops={4}
+          bounds={(hz) => (hz > 100 ? [70, 100] : [50, 58])}
+          onChange={({ factor }) => setDpr(dprFor(factor))}
+          onFallback={() => setDpr(1)}
+        >
+          <Scene />
+        </PerformanceMonitor>
       </Canvas>
 
       <nav className="pillnav" aria-label="Sections">
