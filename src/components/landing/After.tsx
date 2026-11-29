@@ -350,7 +350,8 @@ function Log() {
       <div className="ask">
         <span className="ask-l">Ask</span>
         {FAQ.map((f, i) => (
-          <button key={f.q} type="button" className="q" disabled={asked.includes(i) || typing} onClick={() => ask(i)}>{f.q}</button>
+          // aria-disabled, not disabled: a disabled button drops keyboard focus to <body> the moment it's asked
+          <button key={f.q} type="button" className="q" aria-disabled={asked.includes(i) || typing} onClick={() => ask(i)}>{f.q}</button>
         ))}
       </div>
     </div>

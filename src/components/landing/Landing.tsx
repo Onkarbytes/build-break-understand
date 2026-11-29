@@ -46,8 +46,27 @@ export default function Landing() {
   const router = useRouter();
   const reg = useCallback((id: string) => (el: HTMLElement | null) => { S.dom[id] = el; }, []);
 
+  /*
+   * Panel focus: whatever opened the panel (a nav button or a module tag) is remembered, focus moves to
+   * the panel's Enter link when it opens, and Escape or Close hand focus back to the opener.
+   */
+  const openerRef = useRef<HTMLElement | null>(null);
+  const enterRef = useRef<HTMLAnchorElement>(null);
+  const panelOpen = useRef(false);
+  useEffect(() => {
+    panelOpen.current = panel !== null;
+    if (panel !== null) enterRef.current?.focus({ preventScroll: true });
+  }, [panel]);
+  const closePanel = useCallback(() => {
+    if (!panelOpen.current) return;
+    setPanel(null); S.hover = -1;
+    const opener = openerRef.current; openerRef.current = null;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  }, []);
+
   /** Fly to the exploded view and open a module once it is on screen. */
   const goToModule = useCallback((index: number) => {
+    openerRef.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     S.pendingModule = index;
     const max = (trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight) - window.innerHeight;
     if (lenisRef.current) lenisRef.current.scrollTo(max * 0.95, { duration: S.reduced ? 0 : 2.4 });
@@ -103,7 +122,10 @@ export default function Landing() {
       S.progTarget = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
       // stop rendering WebGL once the content fully covers the stage
       setLoop(window.scrollY > trackH + window.innerHeight * 0.1 ? "never" : "always");
-      if (S.pendingModule >= 0 && S.progTarget > 0.9) { setPanel(S.pendingModule); S.hover = S.pendingModule; S.pendingModule = -1; }
+      // open once the scroll has arrived at the exploded view (goToModule targets 0.95). A bare "> 0.9" also fired on
+      // the first scroll event when coming up from the content below (progress reads 1 there), while the panel was
+      // still hidden by body.past, so it opened early and focus could not move into it.
+      if (S.pendingModule >= 0 && Math.abs(S.progTarget - 0.95) < 0.02) { setPanel(S.pendingModule); S.hover = S.pendingModule; S.pendingModule = -1; }
     };
     const move = (e: PointerEvent) => {
       S.mouse.nx = (e.clientX / window.innerWidth) * 2 - 1;
@@ -126,7 +148,7 @@ export default function Landing() {
     };
     const up = () => { S.drag.on = false; };
     const leave = () => { S.mouse.inside = false; };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") closePanel(); };
     readScroll();
     window.addEventListener("scroll", readScroll, { passive: true });
     window.addEventListener("pointermove", move, { passive: true });
@@ -145,7 +167,7 @@ export default function Landing() {
       document.removeEventListener("pointerleave", leave);
       document.removeEventListener("keydown", key);
     };
-  }, []);
+  }, [closePanel]);
 
   // context cursor + magnetic controls (fine pointers only)
   useEffect(() => {
@@ -293,7 +315,7 @@ export default function Landing() {
             onFocus={() => { S.hover = i; }}
             onMouseLeave={() => { if (S.hover === i && panel !== i) S.hover = -1; }}
             onBlur={() => { if (S.hover === i && panel !== i) S.hover = -1; }}
-            onClick={() => setPanel(i)}
+            onClick={(e) => { openerRef.current = e.currentTarget; setPanel(i); }}
           >
             <span className="pn">{m.part}</span>
             <span className="sn">{m.section}{m.upcoming && <span className="up">Upcoming</span>}</span>
@@ -301,15 +323,15 @@ export default function Landing() {
         ))}
       </div>
 
-      <aside id="panel" hidden={!mod} aria-live="polite">
+      <aside id="panel" hidden={!mod} aria-live="polite" aria-labelledby={mod ? "panel-h" : undefined}>
         {mod && (
           <>
             <span className="pn">{mod.part}{mod.upcoming ? " · Upcoming" : ""}</span>
-            <h3>{mod.section}</h3>
+            <h3 id="panel-h">{mod.section}</h3>
             <p>{mod.description}</p>
             <div className="panel-row">
-              <a className="enter" href={`/${mod.slug}`} data-magnetic onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); enterModule(panel!); }}>Enter {mod.section} <i aria-hidden="true">→</i></a>
-              <button type="button" onClick={() => { setPanel(null); S.hover = -1; }}>Close</button>
+              <a ref={enterRef} className="enter" href={`/${mod.slug}`} data-magnetic onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); enterModule(panel!); }}>Enter {mod.section} <i aria-hidden="true">→</i></a>
+              <button type="button" onClick={closePanel}>Close</button>
             </div>
           </>
         )}
