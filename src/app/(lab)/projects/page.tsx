@@ -19,12 +19,12 @@ export default function ProjectsPage() {
       </ModuleHeader>
       <section className="lab-sec">
         {entries.length ? <EntryList entries={entries} kind="projects" /> : (
-          <div className="stand-wrap">
+          <>
             <Empty title="Engine on the test stand.">
               <p>No projects are published yet. Each one goes up when it's built end to end, with source you can read. Until then, the engine is on the stand: give it a burn.</p>
             </Empty>
             <TestStand />
-          </div>
+          </>
         )}
       </section>
     </>

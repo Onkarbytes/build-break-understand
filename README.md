@@ -48,12 +48,14 @@ Each probe module opens its own page. Pick a module in the exploded view and pre
 
 | Page | Signature interaction |
 | --- | --- |
-| `/about` | Hex schematic of the bus: six faces, one per discipline |
-| `/projects` | Engine on a test stand. Hold to fire. |
-| `/research` | Oscilloscope trace you tune with the cursor |
-| `/journal` | Solar-cell calendar: one lit cell per day with an entry |
-| `/prometheus` | RTG core that heats up as the cursor gets close (upcoming) |
-| `/contact` | Dish that turns toward the cursor and locks onto a channel |
+| `/about` | The 3D bus turns to present the face for each discipline |
+| `/projects` | The engine on a test stand. Hold to fire a live plume. |
+| `/research` | The sensor head reads out a glowing trace you tune with the cursor |
+| `/journal` | A solar-array wing where every cell is a day; lit cells are entries |
+| `/prometheus` | The RTG core warms as the cursor gets close (upcoming) |
+| `/contact` | The high-gain dish tracks the cursor and locks a beam onto a channel |
+
+Every module page renders the same solid parts as the landing (`src/lib/probeParts.ts`), lit by the same kind of studio environment. Canvases only render while on screen.
 | anything else | "Lost signal." 404 with live static |
 
 ## Adding a project, research note or journal entry
@@ -75,7 +77,10 @@ src/
   components/lab/
     Shell.tsx               page nav, fly-in wipe, magnetic controls, scroll reveals
     ModuleHeader.tsx        module title block with previous/next module
-    Signatures.tsx          the per-page interactions (hex schematic, test stand, trace, calendar, core, uplink, static)
+    Signatures.tsx          the per-page interactions: a 3D stage plus a thin HUD and the DOM controls
+    stage/                  the 3D module scenes (no SSR). Stage.tsx = shared canvas, studio light, bloom, pointer;
+                            useProbePart.tsx renders one probe module with the landing's materials;
+                            BusScene, EngineScene, BoomScene, ArrayScene, RtgScene, DishScene
     Entries.tsx             entry lists, empty states, entry article
   components/landing/
     Landing.tsx             DOM overlay (preloader, pill nav, HUD, act copy, labels, panel, cursor) + the Canvas
@@ -94,6 +99,7 @@ src/
     planet.ts               procedural terrain, biomes, city lights, orbit geometry
     textures.ts             canvas-drawn textures: solar cells, foil crinkle normals, heat tint, radiator
     probe.ts                probe modules, particle sampling, shards
+    probeParts.ts           solid probe geometry + PBR materials, per module (landing and module pages)
     content.ts              reads content/ (front matter + Markdown)
 content/                    projects, research and journal entries as Markdown
 docs/
