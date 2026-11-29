@@ -207,10 +207,13 @@ export default function After({ onContact }: { onContact: () => void }) {
     // one-shot reveals, and the light theme for the log + footer
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.classList.add("in"); }), { threshold: 0.25 });
     rootEl.querySelectorAll(".rv").forEach((el) => io.observe(el));
-    const light = new IntersectionObserver(([e]) => rootEl.classList.toggle("light", e.isIntersecting), { rootMargin: "0px 0px -45% 0px" });
+    const light = new IntersectionObserver(([e]) => {
+      rootEl.classList.toggle("light", e.isIntersecting);
+      document.body.classList.toggle("on-light", e.isIntersecting); // the fixed nav goes opaque over bone
+    }, { rootMargin: "0px 0px -45% 0px" });
     if (faq.current) light.observe(faq.current);
 
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); light.disconnect(); document.body.classList.remove("past"); S.past = false; };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); light.disconnect(); document.body.classList.remove("past", "on-light"); S.past = false; };
   }, []);
 
   return (
