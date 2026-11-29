@@ -49,8 +49,9 @@ function Parallax({ amount = 0.35, base, fit }: { amount?: number; base: [number
   const b = useMemo(() => new THREE.Vector3(...base), [base]);
   useFrame((_, dt) => {
     const k = Math.min(1, dt * 2.5), z = fit ? fit(size.width / Math.max(1, size.height)) : b.z;
-    camera.position.x += (b.x + PTR.x * amount - camera.position.x) * k;
-    camera.position.y += (b.y + PTR.y * amount * 0.6 - camera.position.y) * k;
+    const a = prefersReduced() ? 0 : amount; // reduced motion: no pointer sway on the camera
+    camera.position.x += (b.x + PTR.x * a - camera.position.x) * k;
+    camera.position.y += (b.y + PTR.y * a * 0.6 - camera.position.y) * k;
     camera.position.z += (z - camera.position.z) * (camera.position.z === b.z && z !== b.z ? 1 : k);
     camera.lookAt(0, 0, 0);
   });

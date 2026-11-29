@@ -3,7 +3,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import Stage from "./Stage";
+import Stage, { prefersReduced } from "./Stage";
 import { glowTexture, PartMeshes, useProbePart } from "./useProbePart";
 
 /* Projects: the probe's engine bolted to a horizontal test stand. Hold to fire. */
@@ -70,18 +70,20 @@ function Engine({ throttle }: { throttle: { current: number } }) {
   useEffect(() => () => { outer.dispose(); inner.dispose(); glowMat.dispose(); steel.dispose(); floor.dispose(); sparks.geo.dispose(); sparks.mat.dispose(); }, [outer, inner, glowMat, steel, floor, sparks]);
 
   useFrame(({ clock }, dt) => {
-    const th = throttle.current, t = clock.elapsedTime;
+    // reduced motion: the plume still lights and glows with the throttle, but it holds still (no turbulence),
+    // the light doesn't flicker, the rig doesn't shake and no sparks fly
+    const th = throttle.current, red = prefersReduced(), t = red ? 0 : clock.elapsedTime;
     heat.current += ((th > 0.05 ? 1 : 0) * th - heat.current) * Math.min(1, dt * (th > heat.current ? 0.6 : 0.25));
     for (const m of [outer, inner]) { m.uniforms.uT.value = t; m.uniforms.uTh.value = th; }
     if (plume.current) { plume.current.scale.set(0.7 + th * 0.3, 0.25 + th * 0.75, 0.7 + th * 0.3); plume.current.visible = th > 0.01; }
-    if (light.current) light.current.intensity = th * 40 * (0.85 + Math.random() * 0.3);
+    if (light.current) light.current.intensity = th * 40 * (red ? 1 : 0.85 + Math.random() * 0.3);
     if (glow.current) { const s = 0.2 + th * 1.1; glow.current.scale.set(s, s, 1); glowMat.opacity = Math.min(0.8, th); }
     const bell = part.mats.bell as THREE.MeshStandardMaterial;
     bell.emissive.setRGB(1.0, 0.32, 0.08); bell.emissiveIntensity = heat.current * 0.9;
-    if (rig.current) { const k = th * th * 0.012; rig.current.position.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, 0); }
+    if (rig.current) { const k = red ? 0 : th * th * 0.012; rig.current.position.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, 0); }
 
     // sparks: born at the exit, thrown downstream with spread, fade out
-    const { pos, vel, life } = sparks, born = Math.floor(th * 9);
+    const { pos, vel, life } = sparks, born = red ? 0 : Math.floor(th * 9);
     let made = 0;
     for (let i = 0; i < SPARKS; i++) {
       if (life[i] < 0) {
