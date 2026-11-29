@@ -137,7 +137,7 @@ export function SolarCalendar({ entries, start }: { entries: { date: string; tit
   }, [entries, start]);
   const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   return (
-    <div className="solar3d">
+    <div className="solar3d" role="group" aria-label="Journal entries by day">
       <div className="stage-frame bleed" onMouseLeave={() => setTip(null)}>
         <ArrayScene
           days={days}
