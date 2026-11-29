@@ -59,10 +59,12 @@ function Parallax({ amount = 0.35, base, fit }: { amount?: number; base: [number
 }
 
 export default function Stage({
-  children, camera = [0, 0, 6], fov = 32, className, label, glint, bloom = 0.8, parallax = 0.35, onReady, fit,
+  children, camera = [0, 0, 6], fov = 32, className, label, glint, bloom = 0.8, threshold = 0.9, parallax = 0.35, onReady, fit,
 }: {
   children: React.ReactNode; camera?: [number, number, number]; fov?: number; className?: string; label: string;
   glint?: boolean; bloom?: number; parallax?: number; onReady?: () => void;
+  /** Bloom luminance threshold: raise it so only emissive parts glow. */
+  threshold?: number;
   /** Camera distance for a given aspect ratio, so wide subjects still fit on a phone. */
   fit?: (aspect: number) => number;
 }) {
@@ -101,7 +103,7 @@ export default function Stage({
         {children}
         <Parallax amount={parallax} base={camera} fit={fit} />
         <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur luminanceThreshold={0.9} luminanceSmoothing={0.2} intensity={bloom} radius={0.75} />
+          <Bloom mipmapBlur luminanceThreshold={threshold} luminanceSmoothing={0.2} intensity={bloom} radius={0.75} />
         </EffectComposer>
       </Canvas>
     </div>
