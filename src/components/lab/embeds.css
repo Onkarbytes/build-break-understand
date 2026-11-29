@@ -17,7 +17,7 @@
 .embed-btn svg { width: 28px; height: 28px; fill: var(--bone); margin-left: 3px; }
 .embed-play:hover .embed-btn, .embed-play:focus-visible .embed-btn { transform: scale(1.08); }
 .embed-play:focus-visible { outline: 2px solid var(--signal-text); outline-offset: 3px; }
-.embed-note { position: absolute; left: 14px; bottom: 12px; font: 400 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase;
+.embed-note { position: absolute; left: 14px; bottom: 12px; font: 400 var(--fs-micro)/1 var(--mono); letter-spacing: .14em; text-transform: uppercase;
   background: rgba(17, 19, 21, .78); padding: 7px 9px; border-radius: 999px; }
 .embed-ig .embed-note { position: static; background: none; opacity: .6; }
 .embed-ig-mark svg { width: 54px; height: 54px; fill: none; stroke: var(--bone); stroke-width: 1.6; }

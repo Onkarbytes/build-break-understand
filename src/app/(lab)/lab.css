@@ -49,7 +49,7 @@
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4vh; }
 .pill { font: 500 13px/1 var(--display); padding: 10px 14px; border-radius: 999px; border: 1px solid var(--rule); color: var(--bone); }
 .pill.on { background: var(--bone); color: var(--obsidian); }
-.pill sup { font: 400 9px/1 var(--mono); margin-left: 3px; opacity: .7; }
+.pill sup { font: 400 var(--fs-micro)/1 var(--mono); margin-left: 3px; opacity: .7; }
 
 /* ---------- sections ---------- */
 .lab-sec { padding: 12vh 0; border-bottom: 1px solid var(--rule); }
@@ -170,9 +170,9 @@
 .labfoot { padding: 10vh max(20px, 6vw) calc(28px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--rule); }
 .labfoot-modules { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--rule); }
 .labfoot-mod { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 22px 16px 22px 0; text-decoration: none; border-bottom: 1px solid var(--rule); transition: color .25s; }
-.labfoot-mod span { font: 400 10px/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--graphite-text); }
-.labfoot-mod b { font-family: var(--display); font-size: clamp(18px, 1.7vw, 24px); letter-spacing: -.02em; }
-.labfoot-mod i { font: 400 9px/1 var(--mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--on-signal); background: var(--signal); padding: 2px 5px; margin-left: 6px; vertical-align: middle; }
+.labfoot-mod span { font: 400 var(--fs-micro)/1.3 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--graphite-text); }
+.labfoot-mod b { display: flex; flex-wrap: wrap-reverse; align-items: center; /* if the Upcoming badge wraps it goes above the name, so names stay on one baseline */ gap: 6px 8px; font-family: var(--display); font-size: clamp(18px, 1.7vw, 24px); letter-spacing: -.02em; }
+.labfoot-mod i { font: 400 var(--fs-micro)/1 var(--mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--on-signal); background: var(--signal); padding: 3px 6px; }
 .labfoot-mod:hover b, .labfoot-mod:focus-visible b { color: var(--signal-text); }
 .labfoot-row { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 8vh; font: 400 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
 .labfoot-row a { text-decoration: none; color: var(--bone); }
@@ -276,3 +276,7 @@ html.fly-blue, html.fly-blue body { background: var(--signal); }
 .morse span[data-s="on"] { opacity: 1; }
 .morse span[data-s="on"] b, .morse span[data-s="on"] i { color: var(--signal-text); text-shadow: 0 0 14px rgba(106, 157, 255, .9); }
 @media (max-width: 860px) { .morse { gap: 14px; } .morse b { font-size: 19px; } .morse i { font-size: 11px; letter-spacing: .16em; } }
+
+/* ---------- Polish pass ---------- */
+.hexspec-list li:focus-visible { outline: 1px solid var(--signal-text); outline-offset: 4px; }
+.solar3d { margin-top: 4vh; } /* the heading descenders were touching the full-bleed array */

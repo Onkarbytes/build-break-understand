@@ -12,10 +12,13 @@ export default function ProjectsPage() {
   return (
     <>
       <ModuleHeader slug="projects">
-        <div className="filters" data-rv aria-label="Project counts">
-          <span className="pill on">All<sup>{entries.length}</sup></span>
-          {counts.map((c) => <span key={c.s} className="pill">{c.s[0].toUpperCase() + c.s.slice(1)}<sup>{c.n}</sup></span>)}
-        </div>
+        {/* status counts only mean something once there's a project to count */}
+        {entries.length > 0 && (
+          <div className="filters" data-rv aria-label="Project counts">
+            <span className="pill on">All<sup>{entries.length}</sup></span>
+            {counts.map((c) => <span key={c.s} className="pill">{c.s[0].toUpperCase() + c.s.slice(1)}<sup>{c.n}</sup></span>)}
+          </div>
+        )}
       </ModuleHeader>
       <section className="lab-sec">
         {entries.length ? <EntryList entries={entries} kind="projects" /> : (

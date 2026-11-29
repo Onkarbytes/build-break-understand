@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
 import { S } from "./state";
 import { SOCIALS } from "@/lib/socials";
+import { VERSION } from "@/lib/brand";
 import Assembly from "./Assembly";
 import Network from "./Network";
 
@@ -23,10 +24,11 @@ const RIBBON = "Build ✦ Break ✦ Understand ✦ AI / ML ✦ Offensive securit
 
 const MANIFESTO =
   "BBU is an independent engineering journey, kept in public. Things get built to learn how they work, broken on purpose to find where they fail, and written up so the understanding outlasts the project. Failures included.";
+/** Stickers sit just outside the paragraph (above or below it) so they never cover a word. */
 const STICKERS = [
-  { at: 0.3, text: "No black boxes", x: "62%", y: "8%", r: -6 },
-  { at: 0.6, text: "Failures logged", x: "6%", y: "52%", r: 5 },
-  { at: 0.88, text: "Show the working", x: "48%", y: "86%", r: -3 },
+  { at: 0.3, text: "No black boxes", pos: "tr", r: -6 },
+  { at: 0.6, text: "Failures logged", pos: "bl", r: 5 },
+  { at: 0.88, text: "Show the working", pos: "br", r: -3 },
 ];
 
 const STACK = ["Nothing", "here", "is", "finished.", "That's", "the", "point."];
@@ -245,7 +247,7 @@ export default function After({ onContact }: { onContact: () => void }) {
               </Fragment>
             ))}
             {STICKERS.map((s) => (
-              <span key={s.text} className="sticker" style={{ left: s.x, top: s.y, ["--r" as string]: `${s.r}deg` }} aria-hidden="true">{s.text}</span>
+              <span key={s.text} className="sticker" data-pos={s.pos} style={{ ["--r" as string]: `${s.r}deg` }} aria-hidden="true">{s.text}</span>
             ))}
           </p>
         </div>
@@ -321,7 +323,7 @@ export default function After({ onContact }: { onContact: () => void }) {
         </div>
         <div className="signoff-meta">
           <span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span>
-          <span>Built in public · Prototype 0.4</span>
+          <span>Built in public · Prototype {VERSION}</span>
         </div>
       </footer>
     </div>

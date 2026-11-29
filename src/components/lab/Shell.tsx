@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import BbuMark from "@/components/BbuMark";
+import ModuleMenu from "@/components/ModuleMenu";
+import { MODULES } from "@/lib/probe";
 
 const LINKS = [
   { href: "/projects", label: "Projects" },
@@ -25,6 +27,7 @@ export function LabNav() {
             <li key={l.href}><Link href={l.href} aria-current={path.startsWith(l.href) ? "page" : undefined} data-magnetic>{l.label}</Link></li>
           ))}
         </ul>
+        <ModuleMenu items={MODULES.map((m) => ({ key: m.slug, part: m.part, label: m.section, upcoming: m.upcoming, href: `/${m.slug}`, current: path.startsWith(`/${m.slug}`) }))} />
         <Link href="/contact" className="cta" data-magnetic aria-current={path.startsWith("/contact") ? "page" : undefined}>Say hello</Link>
       </nav>
     </header>

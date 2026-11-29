@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import Lenis from "lenis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
+import ModuleMenu from "@/components/ModuleMenu";
 import { INTRO_SKIP_T, INTRO_T } from "@/lib/intro";
 import { createIntroAudio, setSoundPref, soundPref } from "@/lib/introAudio";
 import { MODULES } from "@/lib/probe";
+import { VERSION } from "@/lib/brand";
 import { CRAFT, readout } from "@/lib/traffic";
 import { S } from "./state";
 import After from "./After";
@@ -88,6 +90,8 @@ export default function Landing() {
   /** Fly to the exploded view and open a module once it is on screen. */
   const goToModule = useCallback((index: number) => {
     openerRef.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    // already parked on the exploded view: no scroll event will come, so open the panel now
+    if (Math.abs(S.progTarget - 0.95) < 0.02 && !document.body.classList.contains("past")) { setPanel(index); S.hover = index; return; }
     S.pendingModule = index;
     const max = (trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight) - window.innerHeight;
     if (lenisRef.current) lenisRef.current.scrollTo(max * 0.95, { duration: S.reduced ? 0 : 2.4 });
@@ -356,6 +360,7 @@ export default function Landing() {
             <li key={n.section}><button type="button" data-magnetic onClick={() => goToModule(n.index)}>{n.section}</button></li>
           ))}
         </ul>
+        <ModuleMenu items={MODULES.map((m, i) => ({ key: m.slug, part: m.part, label: m.section, upcoming: m.upcoming, onSelect: () => goToModule(i) }))} />
         <button type="button" className="cta" data-magnetic onClick={() => goToModule(CONTACT)}>Say hello</button>
       </nav>
 
@@ -397,7 +402,7 @@ export default function Landing() {
             ))}
           </div>
         </div>
-        <div className="br"><span ref={reg("hint")}>Drag the planet · scroll to dive in</span><span>Prototype 0.3</span></div>
+        <div className="br"><span ref={reg("hint")}>Drag the planet · scroll to dive in</span><span>Prototype {VERSION}</span></div>
       </div>
 
       <section className="copy" id="c0" ref={reg("c0")}>

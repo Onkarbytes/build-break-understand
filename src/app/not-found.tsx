@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { Static } from "@/components/lab/Signatures";
+import type { Metadata } from "next";
 import "./(lab)/lab.css";
+
+export const metadata: Metadata = { title: "Lost signal · BBU", description: "Nothing is transmitting at this address." };
 
 export default function NotFound() {
   return (

@@ -55,12 +55,12 @@ export function EntryArticle({ e, back }: { e: Entry; back: { href: string; labe
         <figure className="entry-cover"><img src={e.cover} alt="" /></figure>
       )}
       <div className="entry-grid">
-        <aside className="entry-meta">
+        <div className="entry-meta">
           {e.discipline && <dl><dt>Discipline</dt><dd>{e.discipline}</dd></dl>}
           {e.status && <dl><dt>Status</dt><dd>{STATUS_LABEL[e.status] ?? e.status}</dd></dl>}
           {e.tags.length > 0 && <dl><dt>Tags</dt><dd className="chips">{e.tags.map((t) => <span key={t}>{t}</span>)}</dd></dl>}
           {e.links.length > 0 && <dl><dt>Links</dt><dd>{e.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</dd></dl>}
-        </aside>
+        </div>
         <div>
           <div className="prose" dangerouslySetInnerHTML={{ __html: e.html }} />
           <Discuss e={e} />

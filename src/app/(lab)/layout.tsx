@@ -9,9 +9,10 @@ import { SOCIALS } from "@/lib/socials";
 export default function LabLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="lab">
+      <a href="#main" className="skip-link">Skip to content</a>
       <LabNav />
       <FlyIn>
-        <main className="lab-main">{children}</main>
+        <main id="main" className="lab-main" tabIndex={-1}>{children}</main>
         <footer className="labfoot">
           <div className="labfoot-modules" aria-label="Modules">
             {MODULES.map((m) => (

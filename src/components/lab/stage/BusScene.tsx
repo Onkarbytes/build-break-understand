@@ -22,9 +22,11 @@ function plateTexture(n: number) {
   }
   g.fillStyle = "rgba(255,255,255,.035)";
   for (let y = 16; y < H - 16; y += 8) g.fillRect(14, y, W - 28, 1);
-  g.fillStyle = "rgba(255,255,255,1)"; g.font = "500 92px 'IBM Plex Mono', ui-monospace, monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+  // the site's mono stack (next/font gives the family a generated name, so read it from the CSS token)
+  const mono = getComputedStyle(document.documentElement).getPropertyValue("--mono").trim() || "ui-monospace, monospace";
+  g.fillStyle = "rgba(255,255,255,1)"; g.font = `500 92px ${mono}`; g.textAlign = "center"; g.textBaseline = "middle";
   g.fillText(String(n).padStart(2, "0"), W / 2, H / 2);
-  g.font = "500 20px 'IBM Plex Mono', ui-monospace, monospace"; g.fillText("FACE", W / 2, H / 2 - 74);
+  g.font = `500 20px ${mono}`; g.fillText("FACE", W / 2, H / 2 - 74);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
