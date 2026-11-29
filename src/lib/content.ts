@@ -7,7 +7,7 @@ import { parseVideo, videoHtml, type Video } from "./embeds";
 /**
  * Markdown content, read from /content at build time.
  *   content/projects/*.md   content/research/*.md   content/journal/*.md
- * Write posts at /keystatic (`npm run dev`), or by hand from content/_templates/.
+ * Write posts in BBU Studio at /studio (`npm run dev`), or by hand from content/_templates/.
  * Files starting with "_" or "." are ignored. `draft: true` hides an entry in production.
  * Front matter is YAML. `links` is a list of `{ label, url }` (the older `- Label | https://...` form still works).
  */
@@ -24,6 +24,8 @@ export interface Entry {
   status: string;
   discipline: string;
   links: { label: string; url: string }[];
+  /** Cover image path (e.g. /posts/cover.jpg), used at the top of the post and in link previews. */
+  cover: string;
   /** Featured video from front matter, if any. */
   video: Video | null;
   /** Every YouTube/Instagram video in the entry (featured first), for the "discuss" links. */
@@ -35,7 +37,7 @@ export interface Entry {
 
 const ROOT = path.join(process.cwd(), "content");
 
-function parseFrontMatter(raw: string) {
+export function parseFrontMatter(raw: string) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(raw);
   if (!m) return { data: {} as Record<string, unknown>, body: raw };
   try {
@@ -68,9 +70,9 @@ function lenient(src: string) {
   return data;
 }
 const unquote = (v: string) => v.replace(/^["'](.*)["']$/, "$1");
-const str = (v: unknown, d = "") => (typeof v === "string" ? v.trim() || d : typeof v === "number" ? String(v) : d);
+export const str = (v: unknown, d = "") => (typeof v === "string" ? v.trim() || d : typeof v === "number" ? String(v) : d);
 
-function toLinks(v: unknown) {
+export function toLinks(v: unknown) {
   if (!Array.isArray(v)) return [];
   return v.map((l) => {
     if (typeof l === "string") {
@@ -123,6 +125,7 @@ function load(kind: Kind): Entry[] {
         status: str(data.status),
         discipline: str(data.discipline),
         links: toLinks(data.links),
+        cover: str(data.cover),
         video, videos,
         draft: data.draft === true,
         html: video ? videoHtml(video) + html : html,

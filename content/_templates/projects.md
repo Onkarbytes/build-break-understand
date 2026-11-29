@@ -8,6 +8,7 @@ tags: [python, pytorch]
 links:
   - label: Source
     url: https://github.com/Onkarbytes/your-repo
+cover: ''
 video: ''
 draft: true
 ---
