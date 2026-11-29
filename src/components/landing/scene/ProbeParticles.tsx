@@ -52,6 +52,8 @@ const fragmentShader = /* glsl */ `
 /** The probe as particles: launch from the planet, rigid-shard physics for the Break act, labels for Understand. */
 /** Which column each module's label sits in (-1 left, 1 right), remembered between frames. */
 const labelSide: number[] = [];
+/** Narrow screens: stacking order of the label column, kept between frames (hysteresis, like labelSide). */
+let labelOrder: number[] = [];
 
 export default function ProbeParticles() {
   const { camera, gl, size } = useThree();
@@ -198,8 +200,18 @@ export default function ProbeParticles() {
       labelSide[i] = side;
       return { i, ax, ay, side, ly: ay };
     });
-    if (narrow) [...placed].sort((a, b) => a.ay - b.ay).forEach((q, n) => { q.ly = H - 110 - (5 - n) * 46; });
-    else [-1, 1].forEach((sd) => {
+    if (narrow) {
+      // One column at the bottom left. Order it by each anchor's angle as seen from the column (steepest on top),
+      // not by height alone: with anchors spread sideways, height order made the leader lines cross.
+      // Neighbours only swap once clearly out of order, so camera sway can't shuffle the stack every frame.
+      const cx = colL + 80, cy = H - 110 - 2.5 * 46;
+      const ang = placed.map((q) => Math.atan2(q.ax - cx, cy - q.ay));
+      if (labelOrder.length !== placed.length) labelOrder = placed.map((q) => q.i).sort((a, b) => ang[a] - ang[b]);
+      for (let pass = 0; pass < placed.length; pass++)
+        for (let n = 0; n < labelOrder.length - 1; n++)
+          if (ang[labelOrder[n]] - ang[labelOrder[n + 1]] > 0.04) [labelOrder[n], labelOrder[n + 1]] = [labelOrder[n + 1], labelOrder[n]];
+      labelOrder.forEach((i, n) => { placed[i].ly = H - 110 - (placed.length - 1 - n) * 46; });
+    } else [-1, 1].forEach((sd) => {
       const col = placed.filter((q) => q.side === sd).sort((a, b) => a.ay - b.ay);
       let minY = 120;
       col.forEach((q) => { q.ly = Math.max(q.ly, minY); minY = q.ly + 66; });
