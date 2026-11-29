@@ -394,6 +394,8 @@ body.blueprint::after { content: ""; position: fixed; inset: 0; z-index: 1; poin
 .asm-frame, .net-frame { --zz: var(--z, 0); position: absolute; inset: 0; clip-path: inset(calc(var(--zz) * 20%) calc(var(--zz) * 24%) round calc(var(--zz) * 28px)); background: var(--obsidian); }
 .asm-frame .stage3d { position: absolute; inset: 0; }
 .asm-frame .stage3d canvas { display: block; }
+/* Assembly backdrop: a soft vignette over the stage (the stage itself draws the stars, glow and planet limb) */
+.asm-frame::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(120% 95% at 62% 46%, transparent 52%, rgba(5, 7, 10, .55) 100%); }
 .fig { position: absolute; left: 50%; bottom: calc(20% * var(--zz) + 14px); transform: translateX(-50%); font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--graphite-text); opacity: calc(var(--zz) * 2 - .4); pointer-events: none; white-space: nowrap; }
 .asm-copy, .net-copy { position: absolute; left: max(20px, 6vw); top: max(84px, 12vh); max-width: 420px; opacity: calc(1 - var(--z, 0) * 2.2); pointer-events: none; }
 .asm-copy h2, .net-copy h2 { font-size: clamp(40px, 6vw, 92px); }
