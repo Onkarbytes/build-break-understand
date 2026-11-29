@@ -225,15 +225,11 @@ export default function Landing() {
   }, []);
 
   /*
-   * Opening shot. Plays once per session, after the preloader, unless motion is reduced or the visitor is
+   * Opening shot. Plays on every visit, after the preloader, unless motion is reduced or the visitor is
    * coming back to the orbit view. Any scroll, click or key (or the Skip button) fast-forwards it.
    */
   const startIntro = useCallback(() => {
-    let seen = false;
-    try { seen = sessionStorage.getItem("bbu:intro") === "1"; } catch { /* storage blocked */ }
-    const force = new URLSearchParams(window.location.search).has("intro");
-    if (S.reduced || atOrbit.current || (seen && !force)) return;
-    try { sessionStorage.setItem("bbu:intro", "1"); } catch { /* storage blocked */ }
+    if (S.reduced || atOrbit.current) return;
     S.intro = 0; S.introRate = 1 / INTRO_T; S.introOn = true;
     window.scrollTo(0, 0);
     lenisRef.current?.stop();
