@@ -275,7 +275,8 @@ body.past .hud, body.past #labels, body.past .copy, body.past #panel { opacity: 
   .log-head { position: static; }
   .wp p { font-size: 13px; }
   .tag-wip { left: calc(50% + 4vw); top: calc(50% - 31vh); }
-  .traj-head { position: relative; padding-top: 0; }
+  /* in flow on narrow screens: pad instead of offsetting, or the full-width block pokes past the viewport and the phone lays the whole landing out wider than the screen */
+  .traj-head { position: relative; left: 0; padding: 0 max(20px, 6vw); }
 }
 @media (prefers-reduced-motion: reduce) {
   .rv, .sticker, .stack .w > span, .wp p, .wp .glyph, .msg, .signoff .orbits i { transition: none; animation: none; }
