@@ -41,7 +41,8 @@ function Warmup() {
 }
 
 /** Mount order matters: the Director's frame callback runs first and sets up the frame state. */
-export default function Scene() {
+/** fx=false drops the post-processing pass (lite tier, or when the frame rate stays low). */
+export default function Scene({ fx = true }: { fx?: boolean }) {
   return (
     <>
       <Director />
@@ -52,7 +53,7 @@ export default function Scene() {
       <Traffic />
       <ProbeModel />
       <ProbeParticles />
-      <Effects />
+      {fx && <Effects />}
       <Warmup />
     </>
   );

@@ -194,11 +194,12 @@ export default function Assembly() {
           <ol>
             {MODULES.map((m, i) => (
               <li key={m.part} ref={(el) => { items.current[i] = el; }}>
-                <span className="pn">{m.part}</span><span className="sn">{m.section}</span><i aria-hidden="true">Locked</i>
+                <span className="pn">{m.part}</span><span className="sn">{m.section}</span><i aria-hidden="true">In place</i>
               </li>
             ))}
           </ol>
-          <span className="asm-n"><span ref={count}>00</span> / 06 locked</span>
+          {/* "in place", not "locked": the council read "Locked" as "this door is closed" */}
+          <span className="asm-n"><span ref={count}>00</span> / 06 in place</span>
         </div>
       </div>
     </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { tier } from "@/lib/perf";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -87,7 +88,8 @@ const cityShader = {
 
 /** Stylised low-poly world: terrain, water, trees, clouds, atmosphere, a ground station, and the orbit path. */
 export default function Planet() {
-  const small = typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) < 700;
+  // lite devices get the phone-sized planet (fewer trees, clouds and lights, a coarser sea)
+  const small = typeof window !== "undefined" && (Math.min(window.innerWidth, window.innerHeight) < 700 || tier() === "lite");
   const world = useRef<THREE.Group>(null);
   const spinner = useRef<THREE.Group>(null);
   const clouds = useRef<THREE.Group>(null);

@@ -11,6 +11,7 @@ import { INTRO_SKIP_T, INTRO_T } from "@/lib/intro";
 import { createIntroAudio, setSoundPref, soundPref } from "@/lib/introAudio";
 import { MODULES } from "@/lib/probe";
 import { VERSION } from "@/lib/brand";
+import { particleCount, tier } from "@/lib/perf";
 import { CRAFT, readout } from "@/lib/traffic";
 import { S } from "./state";
 import After from "./After";
@@ -26,7 +27,8 @@ const CONTACT = MODULES.findIndex((m) => m.section === "Contact");
  */
 const DPR_CAP = 1.5;
 const dprFor = (factor: number) => {
-  const cap = Math.min(typeof window === "undefined" ? 1 : window.devicePixelRatio || 1, DPR_CAP);
+  // lite tier (lib/perf): always 1x
+  const cap = tier() === "lite" ? 1 : Math.min(typeof window === "undefined" ? 1 : window.devicePixelRatio || 1, DPR_CAP);
   return 1 + (cap - 1) * factor; // factor moves in steps of 0.5: 1x, halfway, cap
 };
 
@@ -49,7 +51,17 @@ function Ln({ children, as: Tag = "span", className }: { children: React.ReactNo
   return <span className={`ln${className ? ` ${className}` : ""}`}><Tag>{children}</Tag></span>;
 }
 
-export default function Landing() {
+/** A published entry the landing links to (read from /content at build time by app/page.tsx). */
+export interface Teaser { href: string; kind: string; title: string; summary: string; /** already formatted */ date: string; minutes: number }
+
+/** What's behind each door, said plainly in the module panel. */
+function doorStatus(slug: string, counts: Record<string, number>) {
+  if (!(slug in counts)) return null;
+  const n = counts[slug];
+  return n === 0 ? "Nothing published yet" : `${n} ${slug === "projects" ? (n === 1 ? "project" : "projects") : n === 1 ? "entry" : "entries"} published`;
+}
+
+export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[]; counts?: Record<string, number> }) {
   const [panel, setPanel] = useState<number | null>(null);
   const [craft, setCraft] = useState<number | null>(null);
   const [intro, setIntro] = useState(false);
@@ -66,6 +78,8 @@ export default function Landing() {
   const [warp, setWarp] = useState<{ x: number; y: number; i: number } | null>(null);
   // start at 1x; the monitor steps up (1.25x, then the 1.5x cap) only while frames hold ~60 fps
   const [dpr, setDpr] = useState(1);
+  // post-processing: off on the lite tier, and switched off mid-visit if the frame rate can't hold (see PerformanceMonitor)
+  const [fx, setFx] = useState(() => typeof window !== "undefined" && tier() === "full");
   const router = useRouter();
   const reg = useCallback((id: string) => (el: HTMLElement | null) => { S.dom[id] = el; }, []);
 
@@ -87,16 +101,27 @@ export default function Landing() {
     if (opener?.isConnected) opener.focus({ preventScroll: true });
   }, []);
 
+  /** Scroll to the exploded view (95% of the probe track). Lenis plays the sequence fast on the way; reduced motion jumps. */
+  const flyToOrbit = useCallback((duration: number) => {
+    const max = (trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight) - window.innerHeight;
+    if (lenisRef.current) lenisRef.current.scrollTo(max * 0.95, { duration: S.reduced ? 0 : duration, immediate: S.reduced, force: true });
+    else window.scrollTo({ top: max * 0.95, behavior: S.reduced ? "auto" : "smooth" });
+  }, []);
+
   /** Fly to the exploded view and open a module once it is on screen. */
   const goToModule = useCallback((index: number) => {
     openerRef.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     // already parked on the exploded view: no scroll event will come, so open the panel now
     if (Math.abs(S.progTarget - 0.95) < 0.02 && !document.body.classList.contains("past")) { setPanel(index); S.hover = index; return; }
     S.pendingModule = index;
-    const max = (trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight) - window.innerHeight;
-    if (lenisRef.current) lenisRef.current.scrollTo(max * 0.95, { duration: S.reduced ? 0 : 2.4 });
-    else window.scrollTo({ top: max * 0.95, behavior: S.reduced ? "auto" : "smooth" });
-  }, []);
+    flyToOrbit(2.4);
+  }, [flyToOrbit]);
+
+  /** "Enter the lab": straight to the exploded view, where every module is a door. Skips the opening shot if it's still playing. */
+  const enterLab = useCallback(() => {
+    if (S.introOn) S.finishIntro();
+    flyToOrbit(1.6);
+  }, [flyToOrbit]);
 
   /**
    * Leave for a module's page: the camera pushes into that part, a signal-blue circle blooms from its
@@ -145,6 +170,9 @@ export default function Landing() {
       const trackH = trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight;
       const max = trackH - window.innerHeight;
       S.progTarget = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      // the opening shot only advances while the stage renders: if the page got scrolled away from the top during
+      // it (scrollbar, End key, a jump link), end it now instead of leaving the letterbox stuck on screen
+      if (S.introOn && window.scrollY > window.innerHeight * 0.5) S.finishIntro();
       // stop rendering WebGL once the content fully covers the stage
       setLoop(window.scrollY > trackH + window.innerHeight * 0.1 ? "never" : "always");
       // open once the scroll has arrived at the exploded view (goToModule targets 0.95). A bare "> 0.9" also fired on
@@ -270,6 +298,7 @@ export default function Landing() {
       lenisRef.current?.start();
       setIntro(false);
     };
+    S.finishIntro = () => { if (!S.introOn) return; S.intro = 1; S.introOn = false; S.introEnd?.(); };
     const skip = (e: Event) => {
       if (!S.introOn) return;
       if (e instanceof KeyboardEvent && (e.key === "Tab" || e.key === "Shift")) return;
@@ -322,7 +351,7 @@ export default function Landing() {
   // preloader: draw the mark, count the particle field, then lift the curtain
   useEffect(() => {
     const t0 = performance.now(), dur = S.reduced || atOrbit.current ? 0 : 1600;
-    const total = Math.min(window.innerWidth, window.innerHeight) < 700 ? 38000 : 76000;
+    const total = particleCount(tier(), Math.min(window.innerWidth, window.innerHeight) < 700);
     // (the Canvas fallback sits inside the <canvas> element, so probe for WebGL directly)
     const noGL = (() => {
       try {
@@ -354,7 +383,12 @@ export default function Landing() {
     <>
       <div className="track" ref={trackRef} aria-hidden="true" />
       <nav className="pillnav" aria-label="Sections">
-        <span className="chip"><i className="pulse" aria-hidden="true" />Currently building: this site</span>
+        {/* the newest real entry is one click from the top of the page */}
+        {latest[0] ? (
+          <a className="chip" href={latest[0].href} title={latest[0].title}><i className="pulse" aria-hidden="true" /><span className="chip-t">Latest log: {latest[0].title}</span></a>
+        ) : (
+          <span className="chip"><i className="pulse" aria-hidden="true" />Currently building: this site</span>
+        )}
         <ul>
           {NAV.map((n) => (
             <li key={n.section}><button type="button" data-magnetic onClick={() => goToModule(n.index)}>{n.section}</button></li>
@@ -381,9 +415,9 @@ export default function Landing() {
           factor={0} step={0.5} ms={200} iterations={8} flipflops={4}
           bounds={(hz) => (hz > 100 ? [70, 100] : [50, 58])}
           onChange={({ factor }) => setDpr(dprFor(factor))}
-          onFallback={() => setDpr(1)}
+          onFallback={() => { setDpr(1); setFx(false); }}
         >
-          <Scene />
+          <Scene fx={fx} />
         </PerformanceMonitor>
       </Canvas>
 
@@ -413,6 +447,10 @@ export default function Landing() {
           <Ln><Chars text="Understand" /><em className="ch" aria-hidden="true" style={{ ["--i" as string]: 10 }}>.</em></Ln>
           <span className="sr-only">Build. Break. Understand.</span>
         </h1>
+        <div className="c0-cta">
+          <button type="button" className="enterlab" data-magnetic onClick={enterLab}>Enter the lab <i aria-hidden="true">→</i></button>
+          <span>or scroll for the story</span>
+        </div>
       </section>
       <section className="copy actcopy" id="c1" ref={reg("c1")} style={{ opacity: 0 }}>
         <span className="eyebrow"><Ln>Act 01</Ln></span>
@@ -466,6 +504,7 @@ export default function Landing() {
             <span className="pn">{mod.part}{mod.upcoming ? " · Upcoming" : ""}</span>
             <h3 id="panel-h">{mod.section}</h3>
             <p>{mod.description}</p>
+            {doorStatus(mod.slug, counts) && <span className="door">{doorStatus(mod.slug, counts)}</span>}
             <div className="panel-row">
               <a ref={enterRef} className="enter" href={`/${mod.slug}`} data-magnetic onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); enterModule(panel!); }}>Enter {mod.section} <i aria-hidden="true">→</i></a>
               <button type="button" onClick={closePanel}>Close</button>
@@ -501,7 +540,7 @@ export default function Landing() {
         )}
       </aside>
 
-      <After onContact={() => goToModule(CONTACT)} />
+      <After onContact={() => goToModule(CONTACT)} latest={latest} />
       </main>
 
       {warp && (
@@ -525,7 +564,8 @@ export default function Landing() {
             <span ref={reg("ic2")}>Orbit · a probe waiting to be built</span>
           </span>
           <button type="button" className="skip snd" aria-label="Sound" aria-pressed={sound} onClick={toggleSound}>Sound {sound ? "on" : "off"}</button>
-          <button type="button" className="skip" onClick={() => { S.introRate = Math.max(S.introRate, (1 - S.intro) / INTRO_SKIP_T); }}>Skip intro</button>
+          {/* ends the shot on the spot (it used to fast-forward for a second, which read as "nothing happened") */}
+          <button type="button" className="skip" onClick={() => S.finishIntro()}>Skip intro</button>
         </div>
       </div>
 

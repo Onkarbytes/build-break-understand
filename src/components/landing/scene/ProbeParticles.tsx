@@ -1,6 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
+import { particleCount, tier } from "@/lib/perf";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { PLANET_PARKED, PLANET_RADIUS } from "@/lib/planet";
@@ -64,7 +65,7 @@ const navTop = { w: 0, h: 0, y: 0 };
 export default function ProbeParticles() {
   const { camera, gl, size } = useThree();
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-  const count = small ? 38000 : 76000;
+  const count = particleCount(tier(), small);
 
   const sim = useMemo(() => {
     const cloud = buildProbe(count);
@@ -95,7 +96,7 @@ export default function ProbeParticles() {
       uniforms: {
         uBuild: { value: 0 }, uUnd: { value: 0 }, uHover: { value: -1 }, uShards: { value: tex }, uShardN: { value: NS },
         uPartOff: { value: partOff }, uMouse: { value: new THREE.Vector3(99, 99, 99) }, uMouseOn: { value: 0 },
-        uSize: { value: small ? 24 : 19 }, uPix: { value: 1 },
+        uSize: { value: (small ? 24 : 19) * (tier() === "lite" ? 1.25 : 1) /* fewer, slightly larger points in lite */ }, uPix: { value: 1 },
       },
     });
     return {

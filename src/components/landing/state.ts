@@ -53,6 +53,8 @@ export const S = {
   intro: 1,
   introRate: 1 / 8.5,
   introEnd: null as null | (() => void),
+  /** Ends the opening shot immediately (Skip intro, Enter the lab, or the page scrolled away). Set by Landing. */
+  finishIntro: () => {},
   /** Word cues shown so far (0 none, 1 Build, 2 Break, 3 Understand), seconds since the cloud punch (-1 = not yet), and the optional sound bed. */
   introBeat: 0,
   introPunch: -1,

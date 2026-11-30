@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import ModuleHeader from "@/components/lab/ModuleHeader";
 import { HexSchematic } from "@/components/lab/Signatures";
+import { OPERATOR } from "@/lib/operator";
+import { SOCIALS } from "@/lib/socials";
 
-export const metadata: Metadata = { title: "About · BBU", description: "What BBU is, the six disciplines it covers, and the rules it runs on." };
+export const metadata: Metadata = { title: "About · BBU", description: "Who runs BBU and why, the six disciplines it covers, and the rules it runs on." };
 
 const FACES = [
   { name: "AI / ML", note: "Models trained, probed and taken apart until their behaviour makes sense." },
@@ -24,6 +26,23 @@ export default function AboutPage() {
   return (
     <>
       <ModuleHeader slug="about" lede="BBU is an independent engineering and research journey, kept in public. The bus is the structure everything else bolts to: this page is the spec sheet." />
+      <section className="lab-sec operator" aria-labelledby="op-h">
+        <div className="sec-head" data-rv>
+          <span className="eyebrow">Operator</span>
+          <h2 id="op-h">{OPERATOR.name || `@${OPERATOR.handle}`}</h2>
+          {OPERATOR.role && <p className="op-role">{OPERATOR.role}</p>}
+        </div>
+        <div className="op-grid">
+          <blockquote className="op-why" data-rv>
+            {OPERATOR.why.map((p) => <p key={p.slice(0, 24)}>{p}</p>)}
+          </blockquote>
+          <ul className="op-links" data-rv aria-label="Where to find the work">
+            {SOCIALS.map((s) => (
+              <li key={s.label}><a href={s.href} target="_blank" rel="noreferrer"><span>{s.label} ↗</span><small>{s.detail}</small></a></li>
+            ))}
+          </ul>
+        </div>
+      </section>
       <section className="lab-sec" aria-labelledby="sub-h">
         <div className="sec-head" data-rv><span className="eyebrow">Subsystems</span><h2 id="sub-h">Six faces,<br />one structure.</h2></div>
         <HexSchematic faces={FACES} />

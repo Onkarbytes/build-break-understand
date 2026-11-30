@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { tier } from "@/lib/perf";
 
 /**
  * Shared 3D stage for the module pages: the same studio lighting, tone mapping and bloom as the
@@ -71,6 +72,10 @@ export default function Stage({
   const wrap = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
+  // lite tier (see lib/perf): 1x pixels, no MSAA, no bloom pass
+  // (null until known on the client, so the GL context is created once with the right settings)
+  const [lite, setLite] = useState<boolean | null>(null);
+  useEffect(() => { setLite(tier() === "lite"); }, []);
 
   useEffect(() => {
     const el = wrap.current; if (!el) return;
@@ -88,11 +93,11 @@ export default function Stage({
 
   return (
     <div ref={wrap} className={`stage3d${ready ? " ready" : ""}${className ? ` ${className}` : ""}`} role="img" aria-label={label}>
-      <Canvas
-        dpr={[1, 2]}
+      {lite !== null && <Canvas
+        dpr={lite ? 1 : [1, 2]}
         frameloop={live ? "always" : "never"}
         camera={{ position: camera, fov, near: 0.1, far: 200 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
+        gl={{ antialias: !lite, powerPreference: "high-performance" }}
         onCreated={({ gl }) => { gl.setClearColor(0x111315, 1); requestAnimationFrame(() => { setReady(true); onReady?.(); }); }}
         fallback={null}
       >
@@ -102,10 +107,12 @@ export default function Stage({
         <directionalLight position={[5, -2, -6]} intensity={0.7} color="#7fb0ff" />
         {children}
         <Parallax amount={parallax} base={camera} fit={fit} />
-        <EffectComposer multisampling={0}>
-          <Bloom mipmapBlur luminanceThreshold={threshold} luminanceSmoothing={0.2} intensity={bloom} radius={0.75} />
-        </EffectComposer>
-      </Canvas>
+        {!lite && (
+          <EffectComposer multisampling={0}>
+            <Bloom mipmapBlur luminanceThreshold={threshold} luminanceSmoothing={0.2} intensity={bloom} radius={0.75} />
+          </EffectComposer>
+        )}
+      </Canvas>}
     </div>
   );
 }

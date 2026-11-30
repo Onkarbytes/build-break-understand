@@ -7,6 +7,7 @@ import { SOCIALS } from "@/lib/socials";
 import { VERSION } from "@/lib/brand";
 import Assembly from "./Assembly";
 import Network from "./Network";
+import type { Teaser } from "./Landing";
 
 /*
  * Everything below the probe sequence. Scroll-driven, no animation library:
@@ -96,9 +97,11 @@ function Rider() {
   );
 }
 
+const KIND_LABEL: Record<string, string> = { journal: "Journal", projects: "Project", research: "Research" };
+
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
-export default function After({ onContact }: { onContact: () => void }) {
+export default function After({ onContact, latest = [] }: { onContact: () => void; latest?: Teaser[] }) {
   const root = useRef<HTMLDivElement>(null);
   const ribbonText = useRef<SVGTextPathElement>(null);
   const manifesto = useRef<HTMLElement>(null);
@@ -180,7 +183,7 @@ export default function After({ onContact }: { onContact: () => void }) {
       // statement stack: one word per step
       const s = stack.current!.getBoundingClientRect();
       const fs = red ? 1 : clamp01(-s.top / Math.max(1, s.height - vh));
-      const shown = Math.floor(fs * (words.length + 0.6));
+      const shown = 1 + Math.floor(fs * (words.length - 0.4)); // first word up on arrival, so the pinned screen is never empty
       words.forEach((el, i) => el.classList.toggle("on", i < shown));
 
       // trajectory: drawn up to a line 62% down the viewport
@@ -252,6 +255,28 @@ export default function After({ onContact }: { onContact: () => void }) {
           </p>
         </div>
       </section>
+
+      {/* ---------- latest entries: something real to read, straight after the brief ---------- */}
+      {latest.length > 0 && (
+        <section className="latest" aria-labelledby="latest-h">
+          <div className="latest-head rv">
+            <span className="eyebrow">Latest transmissions</span>
+            <h2 id="latest-h">Read the log.</h2>
+          </div>
+          <ol className="latest-list">
+            {latest.map((e, i) => (
+              <li key={e.href} className="rv" style={{ ["--i" as string]: i }}>
+                <a href={e.href}>
+                  <span className="lt-m">{KIND_LABEL[e.kind] ?? e.kind} · {e.date} · {e.minutes} min read</span>
+                  <span className="lt-t">{e.title}</span>
+                  {e.summary && <span className="lt-s">{e.summary}</span>}
+                  <span className="lt-a" aria-hidden="true">Read ↗</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {/* ---------- statement stack ---------- */}
       <section className="stack" ref={stack}>

@@ -40,7 +40,7 @@
 .modhead-step { display: inline-flex; gap: 14px; align-items: center; font: 400 11px/1 var(--mono); letter-spacing: .14em; color: var(--graphite-text); }
 .modhead-step a { text-decoration: none; color: var(--bone); width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--rule); border-radius: 50%; transition: background .2s, border-color .2s; }
 .modhead-step a:hover, .modhead-step a:focus-visible { background: var(--signal); border-color: var(--signal); color: var(--on-signal); }
-.modhead-title { font-family: var(--display); font-weight: 700; font-size: clamp(64px, 15vw, 250px); line-height: .82; letter-spacing: -.055em; margin: 4vh 0 0; overflow: hidden; padding-bottom: .18em; margin-bottom: -.14em; white-space: nowrap; }
+.modhead-title { font-family: var(--display); font-weight: 700; font-size: clamp(64px, 15vw, 250px); line-height: .82; letter-spacing: -.055em; margin: calc(4vh - .14em) 0 0; overflow: hidden; padding-top: .14em; padding-bottom: .18em; margin-bottom: -.14em; white-space: nowrap; } /* padding-top: with line-height .82 the overflow clip cut the tops of tall letters (the "P" and "j" of Projects) */
 .modhead-title span { display: inline-block; transform: translate3d(0, 105%, 0); animation: rise .9s cubic-bezier(.2, .9, .25, 1) forwards; animation-delay: calc(.35s + var(--k) * 40ms); }
 @keyframes rise { to { transform: none; } }
 .modhead-lede { max-width: 46ch; font-size: clamp(16px, 1.5vw, 20px); line-height: 1.5; color: var(--bone); opacity: .8; margin: 4vh 0 0; }
@@ -280,3 +280,17 @@ html.fly-blue, html.fly-blue body { background: var(--signal); }
 /* ---------- Polish pass ---------- */
 .hexspec-list li:focus-visible { outline: 1px solid var(--signal-text); outline-offset: 4px; }
 .solar3d { margin-top: 4vh; } /* the heading descenders were touching the full-bleed array */
+
+/* About: the person behind the lab */
+.op-role { margin: 18px 0 0; font: 500 clamp(18px, 1.8vw, 24px)/1.35 var(--display); letter-spacing: -.01em; color: var(--bone); opacity: .85; max-width: 40ch; }
+.op-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 6vw; align-items: start; }
+.op-why { margin: 0; padding: 0 0 0 26px; border-left: 2px solid var(--signal); }
+.op-why p { margin: 0 0 1.1em; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.6; color: var(--bone); opacity: .88; max-width: 58ch; }
+.op-why p:last-child { margin-bottom: 0; }
+.op-links { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.op-links a { display: grid; gap: 6px; padding: 18px 0; border-bottom: 1px solid var(--rule); color: var(--bone); text-decoration: none; transition: color .2s; }
+.op-links a span { font: 700 22px/1.1 var(--display); letter-spacing: -.02em; }
+.op-links a small { font-size: 14px; opacity: .7; }
+.op-links a:hover span, .op-links a:focus-visible span { color: var(--signal-text); }
+.op-links a:focus-visible { outline: 1px solid var(--signal-text); outline-offset: 4px; }
+@media (max-width: 860px) { .op-grid { grid-template-columns: 1fr; gap: 40px; } .op-why { padding-left: 18px; } }
