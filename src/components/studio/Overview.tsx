@@ -32,8 +32,8 @@ export default function Overview({ posts }: { posts: PostMeta[] }) {
           <h2 id="resume-h">{current.title || "Untitled"}</h2>
           {current.summary ? <p>{current.summary}</p> : <p className="is-muted">No summary yet.</p>}
           <div className="st-resume-actions">
-            <Link className="st-btn is-primary" href={`/studio/posts/${current.kind}/${current.id}`}>Continue writing</Link>
-            {drafts.length > 1 && <Link className="st-btn" href="/studio/posts?status=draft">{plural(drafts.length - 1, "other draft")}</Link>}
+            <Link className="st-btn is-primary" href={`/admin/posts/${current.kind}/${current.id}`}>Continue writing</Link>
+            {drafts.length > 1 && <Link className="st-btn" href="/admin/posts?status=draft">{plural(drafts.length - 1, "other draft")}</Link>}
           </div>
         </section>
       ) : (
@@ -55,10 +55,10 @@ export default function Overview({ posts }: { posts: PostMeta[] }) {
             <article key={k} className="st-section">
               <header>
                 <h3>{KIND_LABEL[k].many}</h3>
-                <Link href={`/studio/posts?kind=${k}`} className="st-link">View all</Link>
+                <Link href={`/admin/posts?kind=${k}`} className="st-link">View all</Link>
               </header>
               <p className="st-count"><b>{live.length}</b> published{all.length - live.length ? `, ${all.length - live.length} draft${all.length - live.length === 1 ? "" : "s"}` : ""}</p>
-              <p className="st-latest">{latest ? <>Latest: <Link href={`/studio/posts/${k}/${latest.id}`}>{latest.title}</Link> <span>{fmtDay(latest.date)}</span></> : "Nothing published here yet."}</p>
+              <p className="st-latest">{latest ? <>Latest: <Link href={`/admin/posts/${k}/${latest.id}`}>{latest.title}</Link> <span>{fmtDay(latest.date)}</span></> : "Nothing published here yet."}</p>
               <button type="button" className="st-btn is-ghost" disabled={busy} onClick={() => create(k)}>
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>New {KIND_LABEL[k].one.toLowerCase()}
               </button>
@@ -73,7 +73,7 @@ export default function Overview({ posts }: { posts: PostMeta[] }) {
           <ul className="st-recent">
             {recent.map((p) => (
               <li key={`${p.kind}/${p.id}`}>
-                <Link href={`/studio/posts/${p.kind}/${p.id}`}>
+                <Link href={`/admin/posts/${p.kind}/${p.id}`}>
                   <span className="st-recent-t">{p.title || "Untitled"}</span>
                   <span className="st-recent-k">{KIND_LABEL[p.kind].one}</span>
                   <StatusPill draft={p.draft} />

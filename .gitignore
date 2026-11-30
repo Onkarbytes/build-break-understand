@@ -12,3 +12,8 @@ next-env.d.ts
 .dev.vars
 screenshots/
 .worktrees/
+# Cloudflare: local D1/miniflare state, OpenNext build output, generated seed SQL
+.wrangler/
+.open-next/
+*.sql.local
+.test-build/

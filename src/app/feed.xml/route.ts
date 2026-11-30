@@ -1,7 +1,7 @@
-import { getEntries, type Entry } from "@/lib/content";
+import { getAllEntries, type Entry } from "@/lib/content";
 
-/** RSS 2.0 feed of every published entry, built at build time. Set NEXT_PUBLIC_SITE_URL to the live address. */
-export const dynamic = "force-static";
+/** RSS 2.0 feed of every published entry, read from D1. Set NEXT_PUBLIC_SITE_URL to the live address. */
+export const dynamic = "force-dynamic";
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const LABEL = { journal: "Journal", projects: "Projects", research: "Research" } as const;
@@ -10,10 +10,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const feedHtml = (e: Entry) =>
   e.html.replace(/<figure class="embed[\s\S]*?<figcaption>([\s\S]*?)<\/figcaption><\/figure>/g, "<p>$1</p>");
 
-export function GET() {
-  const all = (["journal", "projects", "research"] as const)
-    .flatMap((k) => getEntries(k))
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
+export async function GET() {
+  const all = (await getAllEntries()).slice(0, 50);
   const items = all.map((e) => {
     const url = `${SITE}/${e.kind}/${e.slug}`;
     return `    <item>
@@ -39,5 +37,6 @@ ${all[0] ? `    <lastBuildDate>${new Date(`${all[0].date}T12:00:00Z`).toUTCStrin
   </channel>
 </rss>
 `;
-  return new Response(xml, { headers: { "Content-Type": "application/rss+xml; charset=utf-8" } });
+  // Feed readers poll often; let Cloudflare's edge cache absorb most of it (5 min fresh, 1 h stale).
+  return new Response(xml, { headers: { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=300, stale-while-revalidate=3600" } });
 }

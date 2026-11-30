@@ -7,7 +7,7 @@ An independent engineering journey. This is the BBU website, rebuilt from scratc
 - **Next.js 16** (App Router) + **TypeScript**
 - **React Three Fiber** + **three.js** for the 3D landing; **drei** is installed for upcoming work
 - **@react-three/postprocessing** for bloom, vignette and the impact jolt
-- **marked** turns the Markdown in `content/` into the project, research and journal pages; **BBU Studio** (`/studio`, Tiptap editor) writes them
+- **marked** + **sanitize-html** turn the Markdown stored in **Cloudflare D1** into the project, research and journal pages; **BBU Studio** (`/admin`, Tiptap editor) writes them
 - **Lenis** for smooth scrolling
 - No backend yet. Publishing comes later.
 
@@ -60,20 +60,20 @@ Every module page renders the same solid parts as the landing (`src/lib/probePar
 
 ## Posting (projects, research notes, journal entries)
 
-Posts are Markdown files in `content/projects/`, `content/research/` and `content/journal/`. Write them in **BBU Studio**:
+Posts live in a **Cloudflare D1** database (SQLite at the edge) and are written in **BBU Studio** at `/admin`. Full setup, schema and security notes: [docs/cms-cloudflare.md](docs/cms-cloudflare.md).
 
-1. Once: copy `.env.example` to `.env.local` and set `STUDIO_PASSWORD` (10+ characters). Git never commits `.env.local`.
-2. `npm run dev`, then open http://localhost:3000/studio and sign in.
-3. **Overview** shows drafts in progress and each section. **Posts** lists everything, with search, filters and sorting. **Media** holds images (saved to `public/posts/`).
-4. **New post** creates a draft. The editor autosaves. Type `/` for headings, lists, code, images and video, or paste a YouTube or Instagram link to embed it. Drop or paste images straight in. **Side by side** shows the real post page next to the editor.
+1. Once: `npm install`, then `npm run db:migrate:local` creates the local database in `.wrangler/state`. `npm run db:import` copies the old Markdown posts from `content/` into it.
+2. `npm run dev`, then open http://localhost:3000/admin. There's no sign-in under `npm run dev` (it only listens on this computer; `npm run dev:lan` opens it to your network for phone testing, without the admin lock, so use it on a network you trust).
+3. **Overview** shows drafts in progress and each section. **Posts** lists everything, with search, filters and sorting.
+4. **New post** creates a draft. The editor autosaves. Type `/` for headings, lists, code, images and video, or paste a YouTube or Instagram link to embed it. Images are added by link (a file in `public/posts/` or an https address): Studio stores text only. **Side by side** shows the real post page next to the editor, drafts included.
 5. The settings panel holds the date, address, status and discipline, tags, cover image, featured video, links, and a link-preview card.
-6. **Publish** sets `draft: false`. Drafts never appear in production builds. Then commit and push.
+6. **Publish** makes the post public straight away (pages read D1 on each request). No commit or rebuild needed.
 
-Every post ends with a "Challenge this" strip linking to where people can respond (the post's YouTube, Instagram or GitHub, or BBU's channels). There are no on-site comments yet. The RSS feed is at `/feed.xml`: set `NEXT_PUBLIC_SITE_URL` to the live address so its links are absolute. Writing by hand still works: copy a file from `content/_templates/`. See `content/README.md`.
+Every post ends with a "Challenge this" strip linking to where people can respond (the post's YouTube, Instagram or GitHub, or BBU's channels). There are no on-site comments yet. The RSS feed is at `/feed.xml`: set `NEXT_PUBLIC_SITE_URL` to the live address so its links are absolute.
 
-**Security:** Studio pages and every `/api/studio` call need a signed-in session: an HttpOnly, SameSite=Strict cookie signed with HMAC, which lasts 14 days. Changing `STUDIO_PASSWORD` (or `STUDIO_SECRET`) signs everyone out. Five wrong passwords lock sign-in for 5 minutes, and cross-site writes are refused. `npm run dev` also listens on your local network, which is why the password matters even at home. Once Studio runs on the live site, put Cloudflare Access (free for up to 50 users) in front of `/studio*` and `/api/studio*` as the outer lock.
+**Security, in short:** Cloudflare Access guards `/admin/*` and `/api/admin/*` at the edge, and every admin page and API handler verifies the Access JWT again (`src/lib/studio/access.ts`), with an email allow-list. Every write is validated with zod, every query is parameterised, post HTML is sanitised before it renders, and strict security headers (CSP and friends) are set in `next.config.ts`. `npm test` runs the security tests.
 
-Studio code lives in `src/app/studio`, `src/app/api/studio`, `src/components/studio` and `src/lib/studio`. It only runs under `npm run dev`. Production builds return 404 for `/studio` and `/api/studio`, so the live site never writes files. Posting from the live site later means swapping `src/lib/studio/store.ts` for a GitHub-backed version behind Cloudflare Access.
+Studio code: `src/app/admin`, `src/app/api/admin`, `src/components/studio`, `src/lib/studio`, `src/lib/db`. Schema: `migrations/`.
 
 ## Brand
 
@@ -113,8 +113,12 @@ src/
     textures.ts             canvas-drawn textures: solar cells, foil crinkle normals, heat tint, radiator
     probe.ts                probe modules, particle sampling, shards
     probeParts.ts           solid probe geometry + PBR materials, per module (landing and module pages)
-    content.ts              reads content/ (front matter + Markdown)
-content/                    projects, research and journal entries as Markdown
+    content.ts              published posts for the public pages (from D1)
+    render.ts, sanitize.ts  Markdown -> sanitised HTML, video embeds
+    db/                     D1 binding + every SQL query (parameterised)
+    studio/                 Studio model, zod schemas, Access JWT check, admin route wrapper
+migrations/                 D1 schema (posts, videos)
+content/                    the old Markdown posts, kept for `npm run db:import`
 docs/
   landing-prototype.html    the single-file prototype this was ported from
 ```

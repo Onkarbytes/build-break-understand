@@ -84,7 +84,7 @@ export function Settings({ kind, fields, set, slug, setSlug, commitSlug, onPickC
             <div><button type="button" className="st-btn is-small" onClick={onPickCover}>Change</button><button type="button" className="st-btn is-small" onClick={() => set("cover", "")}>Remove</button></div>
           </div>
         ) : (
-          <button type="button" className="st-cover-empty" onClick={onPickCover}>Choose or upload a cover. It shows above the post and in link previews.</button>
+          <button type="button" className="st-cover-empty" onClick={onPickCover}>Add a cover by its link. It shows above the post and in link previews.</button>
         )}
       </section>
 
@@ -130,7 +130,7 @@ export function Settings({ kind, fields, set, slug, setSlug, commitSlug, onPickC
       <section className="st-danger">
         {confirm ? (
           <div className="st-confirm">
-            <p>Delete this post? The file is removed from your computer.</p>
+            <p>Delete this post? It&apos;s removed from the database, and this can&apos;t be undone.</p>
             <button type="button" className="st-btn is-danger is-small" onClick={onDelete}>Delete post</button>
             <button type="button" className="st-btn is-small" onClick={() => setConfirm(false)}>Keep it</button>
           </div>

@@ -6,8 +6,11 @@ import { getEntries } from "@/lib/content";
 
 export const metadata: Metadata = { title: "Research · BBU", description: "Investigations and notes across AI, security and physics." };
 
-export default function ResearchPage() {
-  const entries = getEntries("research");
+// Reads D1 on each request, so a post published in Studio shows up straight away.
+export const dynamic = "force-dynamic";
+
+export default async function ResearchPage() {
+  const entries = await getEntries("research");
   return (
     <>
       <ModuleHeader slug="research" />
