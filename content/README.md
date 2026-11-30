@@ -10,7 +10,8 @@ content/journal/what-happened.md
 
 ## Writing a post
 
-**The easy way:** run `npm run dev` and open http://localhost:3000/studio. Click **New post**, pick a section,
+**The easy way:** set `STUDIO_PASSWORD` in `.env.local` (see `.env.example`), run `npm run dev`, open
+http://localhost:3000/studio and sign in. Click **New post**, pick a section,
 and write. Studio autosaves the Markdown file here for you, and images go to `public/posts/`. Press **Publish**,
 then commit and push the new files.
 

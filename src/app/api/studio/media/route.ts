@@ -2,7 +2,7 @@ import { deleteMedia, listMedia, saveMedia, StudioError } from "@/lib/studio/sto
 import { route } from "@/lib/studio/http";
 
 export const dynamic = "force-dynamic";
-export const GET = route(async () => listMedia());
+export const GET = route(async (_req: Request) => listMedia());
 export const POST = route(async (req: Request) => {
   const form = await req.formData();
   const file = form.get("file");

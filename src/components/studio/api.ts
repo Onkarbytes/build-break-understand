@@ -3,6 +3,7 @@ import type { Kind, MediaItem, PostDoc, PostFields } from "@/lib/studio/model";
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: "no-store", ...init });
+  if (res.status === 401) { window.location.assign("/studio/login"); throw new Error("Your Studio session ended. Sign in again."); }
   if (!res.ok) {
     const msg = await res.json().then((j: { error?: string }) => j.error).catch(() => null);
     throw new Error(msg ?? (res.status === 404 ? "The Studio only runs under npm run dev." : `Request failed (${res.status}).`));
