@@ -52,8 +52,14 @@ const fragmentShader = /* glsl */ `
 /** The probe as particles: launch from the planet, rigid-shard physics for the Break act, labels for Understand. */
 /** Which column each module's label sits in (-1 left, 1 right), remembered between frames. */
 const labelSide: number[] = [];
-/** Narrow screens: stacking order of the label column, kept between frames (hysteresis, like labelSide). */
-let labelOrder: number[] = [];
+/** Narrow screens: which of the two bottom columns each label sits in, kept between frames (hysteresis, like labelSide). */
+let narrowSide: number[] = [];
+/** Narrow screens: top-to-bottom order inside each column, kept between frames. */
+const narrowOrder: Record<number, number[]> = { [-1]: [], [1]: [] };
+/** Narrow screens: x where each column's leader lines end (just past its widest label), set per frame. */
+const gutter: Record<number, number> = { [-1]: 0, [1]: 0 };
+/** Narrow screens: the top of the phone pill nav, measured on resize, so the labels stop above it. */
+const navTop = { w: 0, h: 0, y: 0 };
 
 export default function ProbeParticles() {
   const { camera, gl, size } = useThree();
@@ -201,16 +207,38 @@ export default function ProbeParticles() {
       return { i, ax, ay, side, ly: ay };
     });
     if (narrow) {
-      // One column at the bottom left. Order it by each anchor's angle as seen from the column (steepest on top),
-      // not by height alone: with anchors spread sideways, height order made the leader lines cross.
-      // Neighbours only swap once clearly out of order, so camera sway can't shuffle the stack every frame.
-      const cx = colL + 80, cy = H - 110 - 2.5 * 46;
-      const ang = placed.map((q) => Math.atan2(q.ax - cx, cy - q.ay));
-      if (labelOrder.length !== placed.length) labelOrder = placed.map((q) => q.i).sort((a, b) => ang[a] - ang[b]);
-      for (let pass = 0; pass < placed.length; pass++)
-        for (let n = 0; n < labelOrder.length - 1; n++)
-          if (ang[labelOrder[n]] - ang[labelOrder[n + 1]] > 0.04) [labelOrder[n], labelOrder[n + 1]] = [labelOrder[n + 1], labelOrder[n]];
-      labelOrder.forEach((i, n) => { placed[i].ly = H - 110 - (placed.length - 1 - n) * 46; });
+      // Two columns of three under the probe, above the pill nav. One column of six was taller than the space
+      // between the probe and the nav, so its top labels sat on the probe and the last one hid behind the nav.
+      if (navTop.w !== W || navTop.h !== H) {
+        const nav = document.querySelector(".pillnav")?.getBoundingClientRect();
+        navTop.w = W; navTop.h = H; navTop.y = nav && nav.top > H * 0.5 ? nav.top : H - 24;
+      }
+      // the three leftmost anchors take the left column; a pair only swaps once clearly across, so sway can't flip it
+      if (narrowSide.length !== placed.length) {
+        narrowSide = [];
+        [...placed].sort((a, b) => a.ax - b.ax).forEach((q, n) => { narrowSide[q.i] = n < placed.length / 2 ? -1 : 1; });
+      }
+      const lft = placed.filter((q) => narrowSide[q.i] < 0), rgt = placed.filter((q) => narrowSide[q.i] > 0);
+      const a = lft.reduce((m, q) => (q.ax > m.ax ? q : m), lft[0]), b = rgt.reduce((m, q) => (q.ax < m.ax ? q : m), rgt[0]);
+      if (a && b && a.ax - b.ax > W * 0.06) { narrowSide[a.i] = 1; narrowSide[b.i] = -1; }
+      const rows = Math.ceil(placed.length / 2), pitch = 46, bottom = navTop.y - 16 - 23;
+      [-1, 1].forEach((sd) => {
+        const col = placed.filter((q) => narrowSide[q.i] === sd);
+        // every leader line in a column ends on one shared x past its widest label, so no line runs through a label
+        const tw = Math.max(0, ...col.map((q) => S.labels[q.i]?.el?.offsetWidth ?? 0));
+        const gx = (gutter[sd] = sd < 0 ? colL + tw + 10 : colR - tw - 10), gy = bottom - (rows - 1) * pitch * 0.5;
+        // order the rows by each anchor's angle seen from the gutter (steepest on top), so the lines never cross;
+        // neighbours only swap once clearly out of order, so camera sway can't shuffle the column every frame
+        const ang: Record<number, number> = {};
+        col.forEach((q) => { ang[q.i] = sd * Math.atan2(q.ax - gx, gy - q.ay); });
+        let ord = narrowOrder[sd].filter((i) => i in ang);
+        if (ord.length !== col.length) ord = col.map((q) => q.i).sort((a, b) => ang[a] - ang[b]);
+        for (let pass = 0; pass < ord.length; pass++)
+          for (let n = 0; n < ord.length - 1; n++)
+            if (ang[ord[n]] - ang[ord[n + 1]] > 0.04) [ord[n], ord[n + 1]] = [ord[n + 1], ord[n]];
+        narrowOrder[sd] = ord;
+        ord.forEach((i, n) => { const q = placed[i]; q.side = sd; q.ly = bottom - (rows - 1 - n) * pitch; });
+      });
     } else [-1, 1].forEach((sd) => {
       const col = placed.filter((q) => q.side === sd).sort((a, b) => a.ay - b.ay);
       let minY = 120;
@@ -222,13 +250,13 @@ export default function ProbeParticles() {
       const L = S.labels[q.i]; if (!L?.el) return;
       const tw = L.el.offsetWidth, left = q.side < 0, hot = S.hover === q.i;
       L.el.tabIndex = show ? 0 : -1;
-      L.el.classList.toggle("right", left && !narrow);
+      L.el.classList.toggle("right", narrow ? !left : left);
       L.el.classList.toggle("hot", hot);
       L.el.style.left = `${left ? colL : colR - tw}px`;
       L.el.style.top = `${q.ly}px`;
       if (L.line) {
         L.line.setAttribute("x1", String(q.ax)); L.line.setAttribute("y1", String(q.ay));
-        L.line.setAttribute("x2", String(left ? colL + tw + 10 : colR - tw - 10)); L.line.setAttribute("y2", String(q.ly));
+        L.line.setAttribute("x2", String(narrow ? gutter[q.side] : left ? colL + tw + 10 : colR - tw - 10)); L.line.setAttribute("y2", String(q.ly));
         L.line.setAttribute("class", hot ? "hot" : "");
       }
       if (L.dot) { L.dot.setAttribute("cx", String(q.ax)); L.dot.setAttribute("cy", String(q.ay)); L.dot.setAttribute("class", hot ? "hot" : ""); }

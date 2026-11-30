@@ -454,7 +454,7 @@ export default function Landing() {
             onBlur={() => { if (S.hover === i && panel !== i) S.hover = -1; }}
             onClick={(e) => { openerRef.current = e.currentTarget; setPanel(i); }}
           >
-            <span className="pn">{m.part}</span>
+            <span className="pn">{m.part.split(" · ")[0]}<span className="pd"> · {m.part.split(" · ")[1]}</span></span>
             <span className="sn">{m.section}{m.upcoming && <span className="up">Upcoming</span>}</span>
           </button>
         ))}

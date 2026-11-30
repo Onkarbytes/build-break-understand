@@ -94,6 +94,8 @@ body { font-family: var(--body); overflow-x: hidden; }
   .actcopy { top: 13vh; }
   #c2 { left: max(20px, env(safe-area-inset-left, 0px)); right: auto; text-align: left; }
   #c2 p { margin-left: 0; }
+  .tag .pd { display: none; } /* two label columns share the width: "Module 05" only, the part name is in the panel */
+  #c3 { bottom: calc(128px + env(safe-area-inset-bottom, 0px)); } /* clear of the pill nav, which sits at the bottom on phones */
   .hud .tr .hide-sm, .hud .br { display: none; }
   .copy p { font-size: 14px; }
 }
