@@ -34,24 +34,16 @@ export interface PostFields {
   draft: boolean;
 }
 
-/** A post as the Studio sees it. `id` is the file name without .md (may carry an old date prefix). */
+/** A post as the Studio sees it. `id` is the post's address within its section (the same as `slug`). */
 export interface PostMeta extends PostFields {
   kind: Kind;
   id: string;
   slug: string;
   words: number;
-  edited: number; // ms since epoch
+  edited: number; // ms since epoch, last save
 }
 export interface PostDoc extends PostMeta {
   body: string;
-}
-
-export interface MediaItem {
-  name: string;
-  url: string;
-  bytes: number;
-  edited: number;
-  usedIn: { kind: Kind; id: string; title: string }[];
 }
 
 export const slugify = (s: string) =>

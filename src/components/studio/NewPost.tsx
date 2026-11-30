@@ -14,7 +14,7 @@ export function useCreate() {
     setBusy(true);
     try {
       const doc = await api.create(kind);
-      router.push(`/studio/posts/${doc.kind}/${doc.id}?new=1`);
+      router.push(`/admin/posts/${doc.kind}/${doc.id}?new=1`);
     } catch (e) { toast((e as Error).message, "error"); setBusy(false); }
   };
   return { create, busy };

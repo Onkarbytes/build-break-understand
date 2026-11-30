@@ -85,9 +85,9 @@ export default function PostsTable({ posts: initial }: { posts: PostMeta[] }) {
           {rows.map((p) => {
             const key = `${p.kind}/${p.id}`;
             return (
-              <div key={key} className="st-tr" role="row" onClick={(e) => { if (!(e.target as Element).closest("button,a")) router.push(`/studio/posts/${key}`); }}>
+              <div key={key} className="st-tr" role="row" onClick={(e) => { if (!(e.target as Element).closest("button,a")) router.push(`/admin/posts/${key}`); }}>
                 <span role="cell" className="st-td-title">
-                  <Link href={`/studio/posts/${key}`}>{p.title || "Untitled"}</Link>
+                  <Link href={`/admin/posts/${key}`}>{p.title || "Untitled"}</Link>
                   <small>{p.summary || `${p.words} words`}</small>
                 </span>
                 <span role="cell">{KIND_LABEL[p.kind].one}</span>

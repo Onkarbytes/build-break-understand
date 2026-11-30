@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { countWords, KIND_LABEL, slugify, type PostDoc, type PostFields } from "@/lib/studio/model";
 import { ago, api } from "./api";
-import { MediaPicker } from "./Media";
+import { ImageLinkDialog } from "./Media";
 import RichText from "./RichText";
 import { Settings } from "./Settings";
 import { useToast } from "./Toast";
@@ -28,7 +28,7 @@ export default function Editor({ doc: initial }: { doc: PostDoc }) {
   const [save, setSave] = useState<Save>("saved");
   const [view, setView] = useState<View>("write");
   const [panel, setPanel] = useState(true);
-  const [picker, setPicker] = useState<null | { title: string; onPick: (url: string) => void; selected?: string }>(null);
+  const [picker, setPicker] = useState<null | { title: string; onPick: (url: string, alt: string) => void; selected?: string }>(null);
   const [previewKey, setPreviewKey] = useState(0);
   const [, tick] = useState(0);
   const slugTouched = useRef(!sp.get("new"));
@@ -49,7 +49,7 @@ export default function Editor({ doc: initial }: { doc: PostDoc }) {
         setDoc(saved);
         if (override) setFields((cur) => ({ ...cur, ...override }));
         if (s !== undefined) { setPendingSlug(undefined); setSlug(saved.slug); }
-        if (saved.id !== d.id) window.history.replaceState(null, "", `/studio/posts/${saved.kind}/${saved.id}`);
+        if (saved.id !== d.id) window.history.replaceState(null, "", `/admin/posts/${saved.kind}/${saved.id}`);
         setSave((cur) => (cur === "saving" ? "saved" : cur));
         try { scrollY.current = frame.current?.contentWindow?.scrollY ?? 0; } catch { /* cross-origin */ }
         setPreviewKey((k) => k + 1);
@@ -102,11 +102,11 @@ export default function Editor({ doc: initial }: { doc: PostDoc }) {
   };
 
   const remove = async () => {
-    try { await api.remove(doc.kind, doc.id); setSave("saved"); toast(`Deleted "${fields.title}".`); router.push("/studio/posts"); }
+    try { await api.remove(doc.kind, doc.id); setSave("saved"); toast(`Deleted "${fields.title}".`); router.push("/admin/posts"); }
     catch (e) { toast((e as Error).message, "error"); }
   };
 
-  const openPicker = (title: string, onPick: (url: string) => void, selected?: string) => setPicker({ title, onPick, selected });
+  const openPicker = (title: string, onPick: (url: string, alt: string) => void, selected?: string) => setPicker({ title, onPick, selected });
 
   const words = countWords(body);
   const href = `${KIND_LABEL[doc.kind].path}/${doc.slug}`;
@@ -116,7 +116,7 @@ export default function Editor({ doc: initial }: { doc: PostDoc }) {
     <div className={`st-editor is-${view}${panel && view === "write" ? " has-panel" : ""}`}>
       <header className="st-ebar">
         <div className="st-ebar-l">
-          <Link href="/studio/posts" className="st-icon" aria-label="Back to posts"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" /></svg></Link>
+          <Link href="/admin/posts" className="st-icon" aria-label="Back to posts"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" /></svg></Link>
           <span className="st-crumb">{KIND_LABEL[doc.kind].many}</span>
           <span className={`st-pill ${fields.draft ? "is-draft" : "is-live"}`}><i aria-hidden="true" />{fields.draft ? "Draft" : "Published"}</span>
           <span className={`st-save is-${save}`} aria-live="polite">{saveLabel}</span>
@@ -146,7 +146,7 @@ export default function Editor({ doc: initial }: { doc: PostDoc }) {
               <textarea className="st-dek" rows={1} placeholder="One-line summary, shown in lists and link previews" aria-label="Summary" value={fields.summary}
                 onChange={(e) => set("summary", e.target.value.replace(/\n/g, " "))}
                 ref={(el) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } }} />
-              <RichText value={initial.body} onChange={onBody} onPickImage={(insert) => openPicker("Insert an image", (url) => insert(url))} />
+              <RichText value={initial.body} onChange={onBody} onPickImage={(insert) => openPicker("Insert an image", (url, alt) => insert(url, alt))} />
               <footer className="st-wfoot">
                 <span>{words} {words === 1 ? "word" : "words"}</span>
                 <span>{Math.max(1, Math.round(words / 220))} min read</span>
@@ -157,8 +157,8 @@ export default function Editor({ doc: initial }: { doc: PostDoc }) {
         )}
         {view !== "write" && (
           <div className="st-preview">
-            <div className="st-preview-bar"><span>Preview of {href}</span><span>{fields.draft ? "Drafts are visible here because this is the dev server." : "Live on this dev server."}</span></div>
-            <iframe ref={frame} key={previewKey} src={`${href}?studio-preview`} title="Post preview"
+            <div className="st-preview-bar"><span>Preview of {href}</span><span>{fields.draft ? "Draft: only you can see this preview." : "Published: this is what readers see."}</span></div>
+            <iframe ref={frame} key={previewKey} src={`/admin/preview/${doc.kind}/${doc.id}`} title="Post preview"
               onLoad={() => { try { frame.current?.contentWindow?.scrollTo(0, scrollY.current); } catch { /* ignore */ } }} />
           </div>
         )}
@@ -170,8 +170,8 @@ export default function Editor({ doc: initial }: { doc: PostDoc }) {
         )}
       </div>
 
-      <MediaPicker open={!!picker} title={picker?.title ?? ""} selected={picker?.selected}
-        onClose={() => setPicker(null)} onPick={(m) => { picker?.onPick(m.url); setPicker(null); }} />
+      <ImageLinkDialog open={!!picker} title={picker?.title ?? ""} selected={picker?.selected}
+        onClose={() => setPicker(null)} onPick={(url, alt) => { picker?.onPick(url, alt); setPicker(null); }} />
     </div>
   );
 }

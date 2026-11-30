@@ -6,8 +6,11 @@ import { getEntries } from "@/lib/content";
 
 export const metadata: Metadata = { title: "Projects · BBU", description: "Things built end to end, with the source to inspect." };
 
-export default function ProjectsPage() {
-  const entries = getEntries("projects");
+// Reads D1 on each request, so a post published in Studio shows up straight away.
+export const dynamic = "force-dynamic";
+
+export default async function ProjectsPage() {
+  const entries = await getEntries("projects");
   const counts = ["building", "shipped", "paused"].map((s) => ({ s, n: entries.filter((e) => e.status === s).length }));
   return (
     <>

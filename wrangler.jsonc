@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bbu",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  // Serve only on your own domain (where Access guards /admin and /api/admin).
+  // A workers.dev or preview URL would sit outside your Access rules, so both are off.
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bbu",
+      // Paste the id printed by `npx wrangler d1 create bbu`. It isn't a secret (it only works with your account's credentials).
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD and ADMIN_EMAILS are set with `npx wrangler secret put <NAME>`,
+  // so they never land in this public repo. See docs/cms-cloudflare.md.
+}

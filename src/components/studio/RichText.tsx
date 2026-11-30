@@ -7,7 +7,6 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseVideo } from "@/lib/embeds";
-import { api } from "./api";
 import { SlashCommands, type SlashItem, type SlashState } from "./Slash";
 import { useToast } from "./Toast";
 import { VideoEmbed } from "./VideoNode";
@@ -46,16 +45,9 @@ export default function RichText({ value, onChange, onPickImage }: {
   const pickRef = useRef(onPickImage);
   pickRef.current = onPickImage;
 
-  const uploadInto = useCallback(async (editor: Editor, files: File[], pos?: number) => {
-    for (const f of files) {
-      try {
-        const m = await api.upload(f);
-        const node = { type: "image", attrs: { src: m.url, alt: "" } };
-        if (pos !== undefined) editor.chain().focus().insertContentAt(pos, node).run();
-        else editor.chain().focus().insertContent(node).run();
-        toast(`Uploaded ${m.name}.`);
-      } catch (e) { toast(`${f.name}: ${(e as Error).message}`, "error"); }
-    }
+  // Studio stores text only (no uploads), so pasted or dropped image files are refused with a pointer to the image-link option.
+  const refuseFiles = useCallback(() => {
+    toast("Studio doesn't upload image files. Use Image in the toolbar to insert one by its link.", "error");
   }, [toast]);
 
   const slashItems = useCallback((query: string): SlashItem[] => {
@@ -67,7 +59,7 @@ export default function RichText({ value, onChange, onPickImage }: {
       { id: "quote", title: "Quote", hint: "Quote or callout", run: (e, r) => e.chain().focus().deleteRange(r).toggleBlockquote().run() },
       { id: "code", title: "Code block", hint: "Code, logs or output", run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
       { id: "hr", title: "Divider", hint: "Horizontal line", run: (e, r) => e.chain().focus().deleteRange(r).setHorizontalRule().run() },
-      { id: "image", title: "Image", hint: "Upload or pick from media", run: (e, r) => { e.chain().focus().deleteRange(r).run(); pickRef.current((src, alt) => e.chain().focus().setImage({ src, alt: alt ?? "" }).run()); } },
+      { id: "image", title: "Image", hint: "Insert an image by its link", run: (e, r) => { e.chain().focus().deleteRange(r).run(); pickRef.current((src, alt) => e.chain().focus().setImage({ src, alt: alt ?? "" }).run()); } },
       { id: "video", title: "Video", hint: "YouTube or Instagram link", run: (e, r) => { e.chain().focus().deleteRange(r).run(); setPop("video"); } },
     ];
     const q = query.toLowerCase();
@@ -105,7 +97,7 @@ export default function RichText({ value, onChange, onPickImage }: {
       attributes: { class: "st-prose", "aria-label": "Post body" },
       handlePaste: (view, event) => {
         const files = Array.from(event.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
-        if (files.length && editorRef.current) { uploadInto(editorRef.current, files); return true; }
+        if (files.length) { refuseFiles(); return true; }
         const text = event.clipboardData?.getData("text/plain")?.trim() ?? "";
         if (parseVideo(text) && editorRef.current) {
           editorRef.current.chain().focus().insertContent({ type: "video", attrs: { url: text } }).run();
@@ -116,8 +108,7 @@ export default function RichText({ value, onChange, onPickImage }: {
       handleDrop: (view, event, _slice, moved) => {
         const files = Array.from(event.dataTransfer?.files ?? []).filter((f) => f.type.startsWith("image/"));
         if (moved || !files.length || !editorRef.current) return false;
-        const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
-        uploadInto(editorRef.current, files, pos);
+        refuseFiles();
         return true;
       },
     },
