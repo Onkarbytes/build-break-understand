@@ -45,7 +45,7 @@ npm run db:migrate:local      # creates .wrangler/state/... (git ignores it)
 npm run db:import             # optional: copies the old Markdown posts from content/
 npm run dev                   # http://localhost:3000/admin, no sign-in in development
 npm test                      # security tests: XSS payloads, zod rules, JWT checks, CSRF
-npm run preview               # the real Worker build in the Workers runtime, at http://localhost:8787
+npm run preview               # the real Worker build at http://localhost:8787 (Linux/macOS/WSL; not plain Windows)
 ```
 
 The admin bypass applies only when `NODE_ENV` is exactly `development`, which is what `next dev` sets. Next.js
@@ -56,28 +56,20 @@ then anyone on that network can use the unlocked dev Studio, so only use it on a
 
 ## Going live (all free tier)
 
-These steps are for you to run on your PC, signed in to your Cloudflare account. Nothing here costs money on the
-free plans: Workers (100k requests a day), D1 (5 GB, 5M rows read a day), Access (up to 50 users).
+The full click-by-click guide is [DEPLOY.md](DEPLOY.md). In short:
 
-1. **Create the database:** `npx wrangler d1 create bbu`, then paste the printed `database_id` into
-   `wrangler.jsonc`. The id isn't a secret.
-2. **Create the tables:** `npm run db:migrate:remote`, then optionally `npm run db:import:remote`.
-3. **Set up Access** (Zero Trust > Access controls > Applications > Create new application > Self-hosted and private):
-   - Add two public hostnames to the same application: `yourdomain.com/admin` and `yourdomain.com/api/admin`.
-     Subpaths are covered. One application means one sign-in and one AUD tag for both.
-   - Policy: Allow, Include > Emails > your email. Login method: One-time PIN works with no extra setup.
-   - Copy the application's **Audience (AUD) tag** and your **team domain** (`https://<team>.cloudflareaccess.com`).
-4. **Give the Worker its admin settings** (these stay out of the public repo):
-   ```sh
-   npx wrangler secret put CF_ACCESS_TEAM_DOMAIN   # https://<team>.cloudflareaccess.com
-   npx wrangler secret put CF_ACCESS_AUD           # the 64-character AUD tag
-   npx wrangler secret put ADMIN_EMAILS            # your email; comma-separate more than one
-   ```
+1. `npx wrangler login`, then `npx wrangler d1 create bbu` and paste the `database_id` into `wrangler.jsonc`.
+2. `npm run db:migrate:remote`, then optionally `npm run db:import:remote`.
+3. Merge into `main` on GitHub and connect the repo in Workers & Pages (Workers Builds): build command
+   `npx opennextjs-cloudflare build`, deploy command `npx opennextjs-cloudflare deploy`, build variable
+   `NEXT_PUBLIC_SITE_URL`. The OpenNext build fails on Windows (symlink EPERM), so let Cloudflare build on Linux.
+4. Zero Trust > Access controls > Applications > Self-hosted: one application covering both
+   `<site>/admin` and `<site>/api/admin`, Allow only your email. Copy its AUD tag and your team domain.
+5. `npx wrangler secret put` for `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` and `ADMIN_EMAILS`.
    If any of the three is missing or malformed, Studio stays locked (it fails closed).
-5. **Deploy:** `npm run deploy`, then add your domain under the Worker's Settings > Domains & Routes.
-   `workers_dev` and `preview_urls` are turned off in `wrangler.jsonc` so the Worker isn't reachable at a
-   `*.workers.dev` address that your Access rules don't cover. (The JWT check would still refuse admin calls there.)
-6. Set `NEXT_PUBLIC_SITE_URL` to the live address when you build, so the RSS feed has absolute links.
+
+The site runs on the free `bbu.<subdomain>.workers.dev` address. Preview URLs are off, so there is no second,
+unguarded copy. An own domain is optional and can be added later.
 
 ## Decisions and trade-offs
 

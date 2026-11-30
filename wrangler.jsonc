@@ -5,9 +5,11 @@
   "compatibility_date": "2026-11-15",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  // Serve only on your own domain (where Access guards /admin and /api/admin).
-  // A workers.dev or preview URL would sit outside your Access rules, so both are off.
-  "workers_dev": false,
+  // The free bbu.<your-subdomain>.workers.dev address is on. Put an Access application on its /admin and
+  // /api/admin paths (docs/DEPLOY.md, step 7). If you later add your own domain, cover it the same way and you can
+  // set this to false. Preview URLs stay off so no second, unguarded copy of the site exists.
+  // Even without Access, Studio refuses every request: the app checks the Access JWT itself and fails closed.
+  "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true },
   "d1_databases": [

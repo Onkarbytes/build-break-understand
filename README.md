@@ -60,7 +60,7 @@ Every module page renders the same solid parts as the landing (`src/lib/probePar
 
 ## Posting (projects, research notes, journal entries)
 
-Posts live in a **Cloudflare D1** database (SQLite at the edge) and are written in **BBU Studio** at `/admin`. Full setup, schema and security notes: [docs/cms-cloudflare.md](docs/cms-cloudflare.md).
+Posts live in a **Cloudflare D1** database (SQLite at the edge) and are written in **BBU Studio** at `/admin`. Full setup, schema and security notes: [docs/cms-cloudflare.md](docs/cms-cloudflare.md). To put the site live from scratch, follow [docs/DEPLOY.md](docs/DEPLOY.md).
 
 1. Once: `npm install`, then `npm run db:migrate:local` creates the local database in `.wrangler/state`. `npm run db:import` copies the old Markdown posts from `content/` into it.
 2. `npm run dev`, then open http://localhost:3000/admin. There's no sign-in under `npm run dev` (it only listens on this computer; `npm run dev:lan` opens it to your network for phone testing, without the admin lock, so use it on a network you trust).
