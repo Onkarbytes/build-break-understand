@@ -105,10 +105,13 @@ export function placeClouds(clusters: number) {
     const nb = 3 + Math.floor(Math.random() * 3);
     for (let b = 0; b < nb; b++) {
       const off = t1.clone().multiplyScalar((b - nb / 2) * 1.5 + Math.random() * 0.6).add(t2.clone().multiplyScalar((Math.random() - 0.5) * 1.4));
-      const p = cd.clone().multiplyScalar(PLANET_RADIUS * 1.14).add(off);
+      // 1.10: just over the highest peaks (~1.08). At 1.14 the deck showed as a gap of empty space at the limb.
+    const p = cd.clone().multiplyScalar(PLANET_RADIUS * 1.1).add(off);
       const cs = 1.1 + Math.random() * 1.1 - Math.abs(b - nb / 2) * 0.25;
       q.setFromUnitVectors(UP, p.clone().normalize());
-      out.push(new THREE.Matrix4().compose(p, q, s.set(cs * 1.3, cs * 0.6, cs)));
+      // flat in the radial direction (y): seen from above nothing changes, side-on near the limb they read as a
+      // thin deck instead of piled-up cotton balls
+      out.push(new THREE.Matrix4().compose(p, q, s.set(cs * 1.35, cs * 0.4, cs * 1.05)));
     }
   }
   return out;
