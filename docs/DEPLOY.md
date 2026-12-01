@@ -19,22 +19,27 @@ not commands.
 the Free plan. The Free plan is $0 and you aren't charged. If you'd rather not add a card, stop after step 6:
 the public site works fully, and Studio stays safely locked (it refuses everyone) until Access is set up.
 
-## Step 0. Get the launch branch
+## Step 0. Merge the launch pull request and get the code on your PC
 
-The branch to deploy is **`release/launch`**. It has everything: the site, the UI polish, the moodboard pass,
-pass 1 and the new Cloudflare Studio. It already sits in its own folder on your PC:
+Everything that goes live is in **pull request #1** on GitHub: the site, the UI polish, the moodboard pass,
+pass 1, the new Cloudflare Studio and the review-council fixes.
+
+1. Open <https://github.com/Onkarbytes/build-break-understand/pull/1>.
+2. Click **Merge pull request** > **Confirm merge**. `main` now holds the whole launch.
+
+Then put a clean copy of `main` in its own folder on your PC (PowerShell):
 
 ```powershell
-cd "D:\Claude Broski\.worktrees\launch"
-git pull --ff-only "D:\Claude Broski\.audit\cms\launch-guide.bundle" release/launch
+cd "D:\Claude Broski"
+git fetch origin
+git worktree add -B main .worktrees\site origin/main
+cd .worktrees\site
 git log --oneline -1
 npm ci
 ```
 
-Before running these, save the file `launch-guide.bundle` (attached in our chat) into
-`D:\Claude Broski\.audit\cms\`. The `git pull` line brings in the newest commit (this guide). `git log` should then start with
-`Add a from-zero deploy guide`. `npm ci` installs the exact package versions (a few minutes). Run every command in
-this guide from this folder.
+`git log` should show the merge of pull request #1. `npm ci` installs the exact package versions (a few minutes).
+Run every command in this guide from `D:\Claude Broski\.worktrees\site`.
 
 > Why a separate folder: your main folder `D:\Claude Broski` has an uncommitted edit to `.env.example` with your
 > old Studio password in it. This folder keeps that edit out of the way. **Never commit `.env.example` from the
@@ -87,26 +92,20 @@ never overwrites):
 npm run db:import:remote
 ```
 
-## Step 5. Put the launch branch on GitHub and merge it into main
+## Step 5. Save the database id to GitHub
 
-Cloudflare will build the site from GitHub (step 6), so `main` on GitHub needs the new code first. Still in
-`D:\Claude Broski\.worktrees\launch`:
+Cloudflare will build the site from `main` on GitHub (step 6), so it needs the database id from step 3. Still in
+`D:\Claude Broski\.worktrees\site`:
 
 ```powershell
 git status --short
 # wrangler.jsonc should be listed. Add only that file:
 git add wrangler.jsonc
 git commit -m "Point wrangler at the live D1 database"
-git push -u origin release/launch
+git push origin main
 ```
 
 `git status` must not list any `.env` file. Git ignores them; if one ever shows up, stop and don't commit it.
-
-Then on GitHub:
-
-1. Open the repo. A yellow bar offers **Compare & pull request** for `release/launch`. Click it.
-2. Check base is `main` and compare is `release/launch`. Click **Create pull request**, then
-   **Merge pull request** > **Confirm merge**.
 
 ## Step 6. Let Cloudflare build and deploy it
 
@@ -171,7 +170,7 @@ and 8.
 
 ## Step 8. Give the Worker its three admin settings
 
-These are stored encrypted on Cloudflare, never in the repo. Run them from the launch folder on your PC (this
+These are stored encrypted on Cloudflare, never in the repo. Run them from the site folder on your PC (this
 part works fine on Windows). Each command asks for a value: paste it and press Enter.
 
 ```powershell
@@ -209,11 +208,11 @@ typo in the email or the AUD tag).
 
 ## Step 10. Tidy the branches
 
-GitHub has `main` plus `improve/pass-1`, `improve/inspo-pass`, `improve/ui-polish` and now `release/launch`.
-Everything in them is in `main` after step 5.
+After step 0, everything on GitHub is in `main`. Delete the rest:
 
 1. Repo > **Branches** (`github.com/Onkarbytes/build-break-understand/branches`).
-2. Click the bin icon next to `improve/pass-1`, `improve/inspo-pass`, `improve/ui-polish` and `release/launch`.
+2. Click the bin icon next to `improve/pass-1`, `improve/inspo-pass`, `improve/ui-polish` and
+   `claude/project-thread-0ts5w5` (if GitHub didn't already offer to delete it after the merge).
    (GitHub shows a **Restore** button for a while if you change your mind.)
 
 That leaves only `main`, which Cloudflare deploys from. On your PC:
@@ -223,10 +222,10 @@ cd "D:\Claude Broski"
 git fetch --prune
 ```
 
-Your PC also has some older local-only branches (`feature/posting`, `feature/studio`, `feature/studio-auth`,
-`improve/pass-1-fixes`, `feature/cms-cloudflare`) and a few extra worktree folders. Leave them for now. I'll check
-that nothing in them is missing from `main` before anything is deleted, and switch your main folder to `main`
-without catching the `.env.example` edit.
+Your PC also has older local-only branches (`feature/posting`, `feature/studio`, `feature/studio-auth`,
+`improve/pass-1-fixes`, `feature/cms-cloudflare`, `release/launch`) and a few extra worktree folders. Leave them for
+now. I'll check that nothing in them is missing from `main` before anything is deleted, and move your main folder
+to `main` without catching the `.env.example` edit.
 
 ## Day to day
 
