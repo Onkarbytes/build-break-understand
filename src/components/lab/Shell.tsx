@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import BbuMark from "@/components/BbuMark";
 import ModuleMenu from "@/components/ModuleMenu";
 import { MODULES } from "@/lib/probe";
@@ -36,14 +36,36 @@ export function LabNav() {
   );
 }
 
+/** Set while FlyIn is mounted, i.e. once the visitor is already inside the lab. */
+let labMounted = false;
+/** How the last click moved between modules: "next"/"prev" for the header arrows, "" for anything else. */
+let navDir = "";
+
 /**
- * Entry wipe. If the visitor arrived from the probe, the page opens as a circle growing from the module
- * they clicked (position stored by the landing); otherwise it rises in from below.
+ * For the lab template: null on the first page of a visit (FlyIn's wipe is its entrance),
+ * otherwise the direction of the move that brought the visitor here.
+ */
+export function pageSwapDir(): string | null {
+  if (!labMounted) return null;
+  const d = navDir; navDir = "";
+  return d;
+}
+
+/**
+ * Entry wipe. The page rises in from below with a CSS animation that starts on the first paint (see lab.css).
+ * If the visitor arrived from the probe, it opens instead as a circle growing from the module they clicked
+ * (position stored by the landing), swapped in before the first paint so the rise never shows.
  */
 export function FlyIn({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
+    labMounted = true;
+    const onClick = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest<HTMLElement>("a[data-dir]") : null;
+      navDir = a?.dataset.dir ?? "";
+    };
+    document.addEventListener("click", onClick, true);
     let from: { x: number; y: number } | null = null;
     try { const raw = sessionStorage.getItem("bbu:fly"); if (raw) { from = JSON.parse(raw); sessionStorage.removeItem("bbu:fly"); } } catch { /* storage blocked */ }
     let t: ReturnType<typeof setTimeout> | undefined;
@@ -52,8 +74,12 @@ export function FlyIn({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.add("fly-blue");
       t = setTimeout(() => document.documentElement.classList.remove("fly-blue"), 1400);
     }
-    const r = requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("entered")));
-    return () => { cancelAnimationFrame(r); if (t) clearTimeout(t); document.documentElement.classList.remove("fly-blue"); };
+    return () => {
+      labMounted = false;
+      document.removeEventListener("click", onClick, true);
+      if (t) clearTimeout(t);
+      document.documentElement.classList.remove("fly-blue");
+    };
   }, []);
   return <div className="flyin" ref={ref}>{children}</div>;
 }

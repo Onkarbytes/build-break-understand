@@ -8,18 +8,18 @@ export default function ModuleHeader({ slug, title, lede, children }: { slug: st
   const prev = MODULES[(i + MODULES.length - 1) % MODULES.length], next = MODULES[(i + 1) % MODULES.length];
   return (
     <header className="modhead">
-      <div className="modhead-meta" data-rv>
+      <div className="modhead-meta">
         <span className="eyebrow">{m.part}{m.upcoming ? " · Upcoming" : ""}</span>
         <span className="modhead-step">
-          <Link href={`/${prev.slug}`} aria-label={`Previous module: ${prev.section}`}>←</Link>
+          <Link href={`/${prev.slug}`} data-dir="prev" aria-label={`Previous module: ${prev.section}`}>←</Link>
           <span>{String(i + 1).padStart(2, "0")} / {String(MODULES.length).padStart(2, "0")}</span>
-          <Link href={`/${next.slug}`} aria-label={`Next module: ${next.section}`}>→</Link>
+          <Link href={`/${next.slug}`} data-dir="next" aria-label={`Next module: ${next.section}`}>→</Link>
         </span>
       </div>
       <h1 className="modhead-title" aria-label={title ?? m.section}>
         {(title ?? m.section).split("").map((c, k) => <span key={k} style={{ ["--k" as string]: k }} aria-hidden="true">{c === " " ? " " : c}</span>)}
       </h1>
-      <p className="modhead-lede" data-rv>{lede ?? m.description}</p>
+      <p className="modhead-lede">{lede ?? m.description}</p>
       {children}
     </header>
   );

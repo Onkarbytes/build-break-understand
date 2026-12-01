@@ -1,10 +1,11 @@
 /* Site-wide overlays: console, break mode, mission patch. Colours come from the globals.css tokens. */
 
 /* ---------- toggles in the nav and footers ---------- */
-.kon-btn { font: 500 12px/1 var(--mono) !important; letter-spacing: 0 !important; color: var(--signal-text) !important; background: none; border: 1px solid var(--rule) !important; border-radius: 999px; padding: 9px 11px !important; cursor: pointer; }
+.kon-btn { font: 500 12px/1 var(--mono) !important; letter-spacing: 0 !important; color: var(--signal-text) !important; background: none; border: 1px solid var(--rule) !important; border-radius: 999px; padding: 9px 11px !important; cursor: pointer; transition: color var(--t-3) var(--ease-out), border-color var(--t-3) var(--ease-out), background-color var(--t-3) var(--ease-out), transform var(--t-1) var(--ease-out); }
+.kon-btn:active, .tool-btn:active { transform: scale(.96); }
 .kon-btn:hover, .kon-btn:focus-visible { color: var(--bone) !important; border-color: var(--signal-text) !important; background: rgba(31, 107, 255, .12) !important; }
 .tools-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.tool-btn { display: inline-flex; align-items: center; gap: 8px; font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: inherit; background: none; border: 1px solid currentColor; border-radius: 999px; padding: 9px 14px; cursor: pointer; opacity: .85; transition: opacity .2s, background .2s, color .2s; }
+.tool-btn { display: inline-flex; align-items: center; gap: 8px; font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: inherit; background: none; border: 1px solid currentColor; border-radius: 999px; padding: 9px 14px; cursor: pointer; opacity: .85; transition: opacity var(--t-3) var(--ease-out), background-color var(--t-3) var(--ease-out), color var(--t-3) var(--ease-out), border-color var(--t-3) var(--ease-out), transform var(--t-1) var(--ease-out); }
 .tool-btn:hover, .tool-btn:focus-visible { opacity: 1; background: var(--bone); color: var(--obsidian); border-color: var(--bone); }
 .tool-btn:focus-visible { outline: 2px solid var(--bone); outline-offset: 3px; }
 .tool-btn kbd { font: inherit; opacity: .7; }
@@ -137,6 +138,7 @@ html.breaking body:active { cursor: grabbing; }
 
 @media (prefers-reduced-motion: reduce) {
   .kon-win, .kon-scrim, .kl, .bk-bar, .bk-legend, .bk-bp, .bk-box, .bk-lab, .patch-card, .patch-cv, .patch-scrim { animation: none !important; }
+  .kon-btn:active, .tool-btn:active { transform: none; }
 }
 
 /* footer placement */
