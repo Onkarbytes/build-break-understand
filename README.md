@@ -58,6 +58,17 @@ Each probe module opens its own page. Pick a module in the exploded view and pre
 Every module page renders the same solid parts as the landing (`src/lib/probeParts.ts`), lit by the same kind of studio environment. Canvases only render while on screen.
 | anything else | "Lost signal." 404 with live static |
 
+## Site-wide toys (every page)
+
+Mounted once in the root layout (`src/components/overlay`), opened by window events from `src/lib/overlay.ts`. None of them adds WebGL.
+
+- **Break this page** (footer button, or `break` in the console): an impact cracks the screen and every visible element becomes a rigid body (gravity, walls, box collisions). Drag to throw a part, click empty space to strike. **Understand** flies everything home and draws the page as an exploded blueprint: each part outlined and labelled with its element, typeface, size and colour token, plus a legend. **Rebuild** (or Esc) restores every inline style. Reduced motion goes straight to the blueprint.
+- **Ground control console** (press `/`, the `>_` button in the nav, or the footer): `ls`, `open <module>`, `cat`, `orbit`, `latest`, `search`, `ping` (a real round trip to `/api/ping`), `status`, `git log` (the build's own commits, read at build time in `next.config.ts`), `whoami`, `eggs`, `patch`, `break`, plus a few unlisted ones.
+- **Mission patch**: a canvas crew patch drawn from what this browser has done here (modules visited are built onto the probe, eggs found are stars). Download as PNG. Stored only in localStorage.
+- **Easter eggs** live in `src/lib/eggs.ts` (six now; two work on every page) and toast from the overlay.
+
+`/api/entries` is the public index the console reads (published posts only, no bodies).
+
 ## Posting (projects, research notes, journal entries)
 
 Posts live in a **Cloudflare D1** database (SQLite at the edge) and are written in **BBU Studio** at `/admin`. Full setup, schema and security notes: [docs/cms-cloudflare.md](docs/cms-cloudflare.md). To put the site live from scratch, follow [docs/DEPLOY.md](docs/DEPLOY.md).

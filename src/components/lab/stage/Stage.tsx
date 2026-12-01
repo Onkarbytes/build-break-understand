@@ -4,6 +4,7 @@ import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
+import GLBoundary, { hasWebGL } from "@/components/GLBoundary";
 import * as THREE from "three";
 import { tier } from "@/lib/perf";
 
@@ -59,6 +60,8 @@ function Parallax({ amount = 0.35, base, fit }: { amount?: number; base: [number
   return null;
 }
 
+const NoGL = () => <p className="stage-nogl">3D view unavailable: this browser has WebGL turned off.</p>;
+
 export default function Stage({
   children, camera = [0, 0, 6], fov = 32, className, label, glint, bloom = 0.8, threshold = 0.9, parallax = 0.35, onReady, fit,
 }: {
@@ -75,7 +78,8 @@ export default function Stage({
   // lite tier (see lib/perf): 1x pixels, no MSAA, no bloom pass
   // (null until known on the client, so the GL context is created once with the right settings)
   const [lite, setLite] = useState<boolean | null>(null);
-  useEffect(() => { setLite(tier() === "lite"); }, []);
+  const [gl, setGl] = useState(true);
+  useEffect(() => { setLite(tier() === "lite"); setGl(hasWebGL()); }, []);
 
   useEffect(() => {
     const el = wrap.current; if (!el) return;
@@ -93,7 +97,8 @@ export default function Stage({
 
   return (
     <div ref={wrap} className={`stage3d${ready ? " ready" : ""}${className ? ` ${className}` : ""}`} role="img" aria-label={label}>
-      {lite !== null && <Canvas
+      {!gl && <NoGL />}
+      {lite !== null && gl && <GLBoundary fallback={<NoGL />}><Canvas
         dpr={lite ? 1 : [1, 2]}
         frameloop={live ? "always" : "never"}
         camera={{ position: camera, fov, near: 0.1, far: 200 }}
@@ -112,7 +117,7 @@ export default function Stage({
             <Bloom mipmapBlur luminanceThreshold={threshold} luminanceSmoothing={0.2} intensity={bloom} radius={0.75} />
           </EffectComposer>
         )}
-      </Canvas>}
+      </Canvas></GLBoundary>}
     </div>
   );
 }

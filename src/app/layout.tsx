@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import Overlay from "@/components/overlay/Overlay";
 
 /* Self-hosted at build time by next/font: no request to Google at runtime, no render-blocking stylesheet,
    and size-adjusted fallbacks so text doesn't jump when the fonts arrive. */
@@ -26,7 +27,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
-      <body>{children}</body>
+      <body>{children}<Overlay /></body>
     </html>
   );
 }

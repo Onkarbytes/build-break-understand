@@ -1,6 +1,6 @@
 import Link from "next/link";
 import BbuMark from "@/components/BbuMark";
-import { FlyIn, LabNav, Magnetic, Reveals } from "@/components/lab/Shell";
+import { FlyIn, FooterTools, LabNav, Magnetic, Reveals } from "@/components/lab/Shell";
 import { MODULES } from "@/lib/probe";
 import "./lab.css";
 import { SOCIALS } from "@/lib/socials";
@@ -21,6 +21,7 @@ export default function LabLayout({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </div>
+          <FooterTools />
           <div className="labfoot-row">
             <span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span>
             <span className="labfoot-soc">{SOCIALS.map((x) => <a key={x.label} href={x.href} target="_blank" rel="noreferrer">{x.label} ↗</a>)}</span>

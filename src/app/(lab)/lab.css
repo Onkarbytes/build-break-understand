@@ -294,3 +294,6 @@ html.fly-blue, html.fly-blue body { background: var(--signal); }
 .op-links a:hover span, .op-links a:focus-visible span { color: var(--signal-text); }
 .op-links a:focus-visible { outline: 1px solid var(--signal-text); outline-offset: 4px; }
 @media (max-width: 860px) { .op-grid { grid-template-columns: 1fr; gap: 40px; } .op-why { padding-left: 18px; } }
+/* no WebGL: the stage shows a quiet note instead of crashing the page */
+.stage3d:has(.stage-nogl) { opacity: 1; display: grid; place-items: center; }
+.stage-nogl { margin: 0; padding: 20px; max-width: 34ch; text-align: center; font: 400 12px/1.5 var(--mono); color: var(--graphite-text); }

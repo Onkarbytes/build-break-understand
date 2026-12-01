@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import BbuMark from "@/components/BbuMark";
 import ModuleMenu from "@/components/ModuleMenu";
 import { MODULES } from "@/lib/probe";
+import { isBreaking, openOverlay } from "@/lib/overlay";
 
 const LINKS = [
   { href: "/projects", label: "Projects" },
@@ -28,6 +29,7 @@ export function LabNav() {
           ))}
         </ul>
         <ModuleMenu items={MODULES.map((m) => ({ key: m.slug, part: m.part, label: m.section, upcoming: m.upcoming, href: `/${m.slug}`, current: path.startsWith(`/${m.slug}`) }))} />
+        <button type="button" className="kon-btn" aria-label="Open console" title="Console ( / )" onClick={() => openOverlay("console")}>&gt;_</button>
         <Link href="/contact" className="cta" data-magnetic aria-current={path.startsWith("/contact") ? "page" : undefined}>Say hello</Link>
       </nav>
     </header>
@@ -63,7 +65,7 @@ export function Magnetic() {
     let px = -999, py = -999, raf = 0;
     const move = (e: PointerEvent) => { px = e.clientX; py = e.clientY; };
     const tick = () => {
-      document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
+      if (!isBreaking()) document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
         const r = m.getBoundingClientRect(), dx = px - (r.left + r.width / 2), dy = py - (r.top + r.height / 2);
         const d = Math.hypot(dx, dy), reach = Math.max(r.width, r.height) * 0.9, k = d < reach ? (1 - d / reach) * 0.3 : 0;
         m.style.transform = k ? `translate3d(${dx * k}px, ${dy * k}px, 0)` : "";
@@ -75,6 +77,18 @@ export function Magnetic() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", move); };
   }, []);
   return null;
+}
+
+/** Break this page, the mission patch and the console: the same three tools in every footer. */
+export function FooterTools() {
+  const at = (e: React.MouseEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  return (
+    <div className="tools-row">
+      <button type="button" className="tool-btn" onClick={(e) => openOverlay("break", at(e))}>Break this page</button>
+      <button type="button" className="tool-btn" onClick={() => openOverlay("patch")}>Mission patch</button>
+      <button type="button" className="tool-btn" onClick={() => openOverlay("console")}>Console <kbd>/</kbd></button>
+    </div>
+  );
 }
 
 /** Adds .in to [data-rv] elements as they scroll into view. */

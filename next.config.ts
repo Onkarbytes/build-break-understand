@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { execFileSync } from "node:child_process";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const dev = process.env.NODE_ENV === "development";
@@ -47,8 +48,23 @@ const security = [
   ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000" }]),
 ];
 
+/**
+ * The last commits of the build being deployed, for the console's `git log` (lib/buildinfo.ts). Read once at build
+ * time from the local checkout, so nothing is fetched at runtime. A shallow clone just gives fewer lines; no git gives none.
+ */
+function buildLog() {
+  try {
+    const out = execFileSync("git", ["log", "-n", "12", "--no-merges", "--date=short", "--format=%h%x1f%ad%x1f%s"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 });
+    return out.trim().split("\n").filter(Boolean).map((l) => { const [h, d, s] = l.split("\x1f"); return { h, d, s: s.slice(0, 120) }; });
+  } catch {
+    const sha = process.env.WORKERS_CI_COMMIT_SHA;
+    return sha ? [{ h: sha.slice(0, 7), d: new Date().toISOString().slice(0, 10), s: "(commit message unavailable in this build)" }] : [];
+  }
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  env: { NEXT_PUBLIC_BUILD_LOG: JSON.stringify(buildLog()) },
   // Let phones on the LAN load dev scripts/HMR (Next 16 blocks non-localhost origins in dev).
   allowedDevOrigins: ["192.168.1.6"],
   poweredByHeader: false,
