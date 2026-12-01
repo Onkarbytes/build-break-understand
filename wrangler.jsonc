@@ -17,7 +17,7 @@
       "binding": "DB",
       "database_name": "bbu",
       // Paste the id printed by `npx wrangler d1 create bbu`. It isn't a secret (it only works with your account's credentials).
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "2b2c43b0-4632-4ca8-8259-b7d0e00ce429",
       "migrations_dir": "migrations"
     }
   ]
