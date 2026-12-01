@@ -246,6 +246,9 @@ html.fly-blue, html.fly-blue body { background: var(--signal); }
 .hud3d .tick.c { bottom: 10px; left: 10px; border-bottom-width: 1px; border-left-width: 1px; }
 .hud3d .tick.d { bottom: 10px; right: 10px; border-bottom-width: 1px; border-right-width: 1px; }
 @media (max-width: 640px) { .hud3d .h-br { display: none; } .hud3d .h-tr { max-width: 40%; } }
+/* the contact stage sits in a narrow column on small laptops: there the Morse readout ran into the corner hint */
+.uplink .stage-frame { container-type: inline-size; }
+@container (max-width: 560px) { .hud3d .h-br { display: none; } }
 
 /* About */
 .hexspec { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 5vw; align-items: center; }
