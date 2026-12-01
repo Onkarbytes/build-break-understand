@@ -51,7 +51,8 @@ body { font-family: var(--body); overflow-x: hidden; }
 .copy .hint { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--graphite-text); margin-top: 22px; display: block; }
 
 #c0 { left: max(20px, env(safe-area-inset-left, 0px)); bottom: 15vh; }
-#c0 h1 { font-size: clamp(56px, 12.5vw, 210px); }
+/* sized by width AND height: width alone let the three lines climb into the HUD wordmark on short laptop screens */
+#c0 h1 { font-size: clamp(48px, min(12.5vw, calc(32vh - 66px)), 210px); }
 #c0 h1 em { font-style: normal; color: var(--signal); }
 
 .actcopy { top: 22vh; max-width: min(520px, 86vw); }
@@ -481,7 +482,8 @@ main:focus { outline: none; }
    Launch fixes (review council, 2026-11-30)
    ===================================================================== */
 /* the HUD's top-right block sits under the nav on desktop; phones have the nav at the bottom, so it can go back up */
-@media (max-width: 640px) { .hud .tr { top: calc(20px + env(safe-area-inset-top, 0px)); } }
+/* (but under the wordmark row: at 20px the "Sim t" readout ran into "Build Break Understand" on a 375px screen) */
+@media (max-width: 640px) { .hud .tr { top: calc(54px + env(safe-area-inset-top, 0px)); } }
 
 /* readable act copy: a soft dark backing behind each act's text, so the particle field and the wireframe never sit
    directly under body text. Feathered edges, no box. */
