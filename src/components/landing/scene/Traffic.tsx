@@ -9,7 +9,7 @@ import { PLANET_RADIUS } from "@/lib/planet";
 import { TAU } from "@/lib/random";
 import { angularSpeed, BASES, CRAFT, craftAngle, craftLocal } from "@/lib/traffic";
 import { S } from "../state";
-import { nearFade } from "./nearFade";
+import { cloudShade } from "./cloudShade";
 
 const Y = new THREE.Vector3(0, 1, 0);
 const TRAIL = 48;
@@ -169,8 +169,9 @@ function AscentClouds() {
   });
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, local.length]} frustumCulled={false}>
-      <icosahedronGeometry args={[1, 1]} />
-      <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} onBeforeCompile={nearFade} />
+      {/* same puffs as the planet's cloud layer (see cloudShade) */}
+      <icosahedronGeometry args={[1, 2]} />
+      <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} onBeforeCompile={cloudShade} />
     </instancedMesh>
   );
 }

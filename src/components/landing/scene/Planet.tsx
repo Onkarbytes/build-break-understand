@@ -8,7 +8,7 @@ import { buildTerrain, heightAt, placeCityLights, ORBIT_RADIUS, ORBIT_U, ORBIT_V
 import { clamp01, smooth, TAU } from "@/lib/random";
 import { BRAND } from "@/lib/brand";
 import { S } from "../state";
-import { nearFade } from "./nearFade";
+import { cloudShade } from "./cloudShade";
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -205,8 +205,10 @@ export default function Planet() {
           </instancedMesh>
           <group ref={clouds}>
             <instancedMesh ref={puffs} args={[undefined, undefined, cloudData.length]}>
-              <icosahedronGeometry args={[1, 1]} />
-              <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} onBeforeCompile={nearFade} />
+              {/* rounder puffs (finer facets, still flat-shaded to match the low-poly world); cloudShade keeps the
+                  dusk side from reading as grey rock during the dive */}
+              <icosahedronGeometry args={[1, 2]} />
+              <meshStandardMaterial color={0xffffff} flatShading roughness={1} transparent opacity={0.94} onBeforeCompile={cloudShade} />
             </instancedMesh>
           </group>
           <group ref={station} position={stationPose.p} quaternion={stationPose.q} onClick={knock}>
