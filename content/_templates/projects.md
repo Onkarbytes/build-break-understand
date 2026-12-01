@@ -6,7 +6,10 @@ status: building
 discipline: AI / ML
 tags: [python, pytorch]
 links:
-  - Source | https://github.com/Onkarbytes/your-repo
+  - label: Source
+    url: https://github.com/Onkarbytes/your-repo
+cover: ''
+video: ''
 draft: true
 ---
 

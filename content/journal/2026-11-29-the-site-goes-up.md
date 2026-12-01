@@ -1,10 +1,11 @@
 ---
 title: The site goes up
 date: 2026-11-29
-summary: Started BBU's site from scratch: a planet, a probe made of particles, and a page for every module.
+summary: "Started BBU's site from scratch: a planet, a probe made of particles, and a page for every module."
 tags: [build, web, webgl]
 links:
-  - Source | https://github.com/Onkarbytes
+  - label: Source
+    url: https://github.com/Onkarbytes
 ---
 
 The first entry is the site you're reading.

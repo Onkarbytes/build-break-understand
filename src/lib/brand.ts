@@ -7,3 +7,5 @@ export const BRAND = {
 } as const;
 /** Signal colour for additive particles, lifted slightly so it reads on black. */
 export const SIGNAL_GLSL = "vec3(0.2, 0.5, 1.0)";
+/** Site version shown in the landing HUD and footer. Bump it in one place. */
+export const VERSION = "0.4";

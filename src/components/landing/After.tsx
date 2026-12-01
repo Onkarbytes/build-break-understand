@@ -3,6 +3,11 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
 import { S } from "./state";
+import { SOCIALS } from "@/lib/socials";
+import { VERSION } from "@/lib/brand";
+import Assembly from "./Assembly";
+import Network from "./Network";
+import type { Teaser } from "./Landing";
 
 /*
  * Everything below the probe sequence. Scroll-driven, no animation library:
@@ -20,10 +25,11 @@ const RIBBON = "Build ✦ Break ✦ Understand ✦ AI / ML ✦ Offensive securit
 
 const MANIFESTO =
   "BBU is an independent engineering journey, kept in public. Things get built to learn how they work, broken on purpose to find where they fail, and written up so the understanding outlasts the project. Failures included.";
+/** Stickers sit just outside the paragraph (above or below it) so they never cover a word. */
 const STICKERS = [
-  { at: 0.3, text: "No black boxes", x: "62%", y: "8%", r: -6 },
-  { at: 0.6, text: "Failures logged", x: "6%", y: "52%", r: 5 },
-  { at: 0.88, text: "Show the working", x: "48%", y: "86%", r: -3 },
+  { at: 0.3, text: "No black boxes", pos: "tr", r: -6 },
+  { at: 0.6, text: "Failures logged", pos: "bl", r: 5 },
+  { at: 0.88, text: "Show the working", pos: "br", r: -3 },
 ];
 
 const STACK = ["Nothing", "here", "is", "finished.", "That's", "the", "point."];
@@ -91,9 +97,11 @@ function Rider() {
   );
 }
 
+const KIND_LABEL: Record<string, string> = { journal: "Journal", projects: "Project", research: "Research" };
+
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
-export default function After({ onContact }: { onContact: () => void }) {
+export default function After({ onContact, latest = [] }: { onContact: () => void; latest?: Teaser[] }) {
   const root = useRef<HTMLDivElement>(null);
   const ribbonText = useRef<SVGTextPathElement>(null);
   const manifesto = useRef<HTMLElement>(null);
@@ -175,7 +183,7 @@ export default function After({ onContact }: { onContact: () => void }) {
       // statement stack: one word per step
       const s = stack.current!.getBoundingClientRect();
       const fs = red ? 1 : clamp01(-s.top / Math.max(1, s.height - vh));
-      const shown = Math.floor(fs * (words.length + 0.6));
+      const shown = 1 + Math.floor(fs * (words.length - 0.4)); // first word up on arrival, so the pinned screen is never empty
       words.forEach((el, i) => el.classList.toggle("on", i < shown));
 
       // trajectory: drawn up to a line 62% down the viewport
@@ -207,10 +215,13 @@ export default function After({ onContact }: { onContact: () => void }) {
     // one-shot reveals, and the light theme for the log + footer
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.classList.add("in"); }), { threshold: 0.25 });
     rootEl.querySelectorAll(".rv").forEach((el) => io.observe(el));
-    const light = new IntersectionObserver(([e]) => rootEl.classList.toggle("light", e.isIntersecting), { rootMargin: "0px 0px -45% 0px" });
+    const light = new IntersectionObserver(([e]) => {
+      rootEl.classList.toggle("light", e.isIntersecting);
+      document.body.classList.toggle("on-light", e.isIntersecting); // the fixed nav goes opaque over bone
+    }, { rootMargin: "0px 0px -45% 0px" });
     if (faq.current) light.observe(faq.current);
 
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); light.disconnect(); document.body.classList.remove("past"); S.past = false; };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); light.disconnect(); document.body.classList.remove("past", "on-light"); S.past = false; };
   }, []);
 
   return (
@@ -230,28 +241,56 @@ export default function After({ onContact }: { onContact: () => void }) {
       <section className="manifesto" ref={manifesto} aria-label="What BBU is">
         <div className="pin">
           <span className="eyebrow">Mission brief</span>
-          <p aria-label={MANIFESTO}>
+          <p>
+            {/* real text for assistive tech; the letter-by-letter ink fill below is visual only */}
+            <span className="sr-only">{MANIFESTO}</span>
             {MANIFESTO.split(" ").map((word, wi) => (
               <Fragment key={wi}>
                 <span className="wd" aria-hidden="true">{[...word].map((c, ci) => <span key={ci} className="ch">{c}</span>)}</span>{" "}
               </Fragment>
             ))}
             {STICKERS.map((s) => (
-              <span key={s.text} className="sticker" style={{ left: s.x, top: s.y, ["--r" as string]: `${s.r}deg` }} aria-hidden="true">{s.text}</span>
+              <span key={s.text} className="sticker" data-pos={s.pos} style={{ ["--r" as string]: `${s.r}deg` }} aria-hidden="true">{s.text}</span>
             ))}
           </p>
         </div>
       </section>
 
+      {/* ---------- latest entries: something real to read, straight after the brief ---------- */}
+      {latest.length > 0 && (
+        <section className="latest" aria-labelledby="latest-h">
+          <div className="latest-head rv">
+            <span className="eyebrow">Latest transmissions</span>
+            <h2 id="latest-h">Read the log.</h2>
+          </div>
+          <ol className="latest-list">
+            {latest.map((e, i) => (
+              <li key={e.href} className="rv" style={{ ["--i" as string]: i }}>
+                <a href={e.href}>
+                  <span className="lt-m">{KIND_LABEL[e.kind] ?? e.kind} · {e.date} · {e.minutes} min read</span>
+                  <span className="lt-t">{e.title}</span>
+                  {e.summary && <span className="lt-s">{e.summary}</span>}
+                  <span className="lt-a" aria-hidden="true">Read ↗</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       {/* ---------- statement stack ---------- */}
-      <section className="stack" ref={stack} aria-label={STACK.join(" ")}>
+      <section className="stack" ref={stack}>
         <div className="pin">
-          <h2 aria-hidden="true">
-            {STACK.map((w, i) => <span key={i} className={`w${i >= 4 ? " accent" : ""}`}><span>{w}</span></span>)}
+          <h2>
+            <span className="sr-only">{STACK.join(" ")}</span>
+            {STACK.map((w, i) => <span key={i} className={`w${i >= 4 ? " accent" : ""}`} aria-hidden="true"><span>{w}</span></span>)}
           </h2>
           <span className="tag-wip">Work in progress</span>
         </div>
       </section>
+
+      {/* ---------- assembly: parts drift together and lock into place ---------- */}
+      <Assembly />
 
       {/* ---------- trajectory through the disciplines ---------- */}
       <section className="traj" ref={traj} aria-labelledby="traj-h">
@@ -275,6 +314,9 @@ export default function After({ onContact }: { onContact: () => void }) {
           </div>
         ))}
       </section>
+
+      {/* ---------- network: disciplines wired to the sections they feed ---------- */}
+      <Network />
 
       {/* ---------- transmission log (FAQ) ---------- */}
       <section className="log" ref={faq} aria-labelledby="log-h">
@@ -302,11 +344,11 @@ export default function After({ onContact }: { onContact: () => void }) {
           <button type="button" className="hello" data-magnetic onClick={onContact}>
             <span>Say hello</span><i aria-hidden="true">↗</i>
           </button>
-          <a className="lnk" href="https://github.com/Onkarbytes" target="_blank" rel="noreferrer">GitHub ↗</a>
+          {SOCIALS.map((x) => <a key={x.label} className="lnk" href={x.href} target="_blank" rel="noreferrer">{x.label} ↗</a>)}
         </div>
         <div className="signoff-meta">
           <span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span>
-          <span>Built in public · Prototype 0.4</span>
+          <span>Built in public · Prototype {VERSION}</span>
         </div>
       </footer>
     </div>
@@ -343,7 +385,8 @@ function Log() {
       <div className="ask">
         <span className="ask-l">Ask</span>
         {FAQ.map((f, i) => (
-          <button key={f.q} type="button" className="q" disabled={asked.includes(i) || typing} onClick={() => ask(i)}>{f.q}</button>
+          // aria-disabled, not disabled: a disabled button drops keyboard focus to <body> the moment it's asked
+          <button key={f.q} type="button" className="q" aria-disabled={asked.includes(i) || typing} onClick={() => ask(i)}>{f.q}</button>
         ))}
       </div>
     </div>

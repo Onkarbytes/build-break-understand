@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import ModuleHeader from "@/components/lab/ModuleHeader";
 import { Uplink } from "@/components/lab/Signatures";
+import { SOCIALS } from "@/lib/socials";
 
 export const metadata: Metadata = { title: "Contact · BBU", description: "Challenge the work, share what you know, or propose a collaboration." };
 
-/* Only channels that exist. Add more here as they're confirmed. */
-const CHANNELS = [
-  { label: "GitHub", detail: "Code, issues and the source of this site", href: "https://github.com/Onkarbytes" },
-];
+/* Only channels that exist: see src/lib/socials.ts. */
+const CHANNELS = SOCIALS.map((s) => ({ ...s }));
 
 export default function ContactPage() {
   return (

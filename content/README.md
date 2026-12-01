@@ -1,15 +1,7 @@
-# Content
+# Content (legacy Markdown)
 
-Everything on the Projects, Research and Journal pages comes from Markdown files in this folder.
-Add a file, save, and it appears (the dev server picks it up; a production build bakes it in).
+Posts now live in Cloudflare D1 and are written in BBU Studio at `/admin` (see `docs/cms-cloudflare.md`).
 
-```
-content/projects/my-project.md
-content/research/my-question.md
-content/journal/2026-12-01-what-happened.md
-```
-
-Copy the matching `_template.md` to start. Files starting with `_` are ignored.
-Set `draft: true` to keep an entry off the live site while you write it.
-
-Ground rule: only real work goes here. If it isn't built, measured or written yet, it doesn't get an entry.
+The Markdown files here are the posts written before the move. `npm run db:import` copies them into the local
+database (`npm run db:import:remote` for production). It skips posts that already exist, so it's safe to run twice.
+The site no longer reads this folder.

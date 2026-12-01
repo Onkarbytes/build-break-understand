@@ -3,14 +3,16 @@ import BbuMark from "@/components/BbuMark";
 import { FlyIn, LabNav, Magnetic, Reveals } from "@/components/lab/Shell";
 import { MODULES } from "@/lib/probe";
 import "./lab.css";
+import { SOCIALS } from "@/lib/socials";
 
 /** Module pages: a lighter shell than the landing (no WebGL), entered through a wipe from the probe. */
 export default function LabLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="lab">
+      <a href="#main" className="skip-link">Skip to content</a>
       <LabNav />
       <FlyIn>
-        <main className="lab-main">{children}</main>
+        <main id="main" className="lab-main" tabIndex={-1}>{children}</main>
         <footer className="labfoot">
           <div className="labfoot-modules" aria-label="Modules">
             {MODULES.map((m) => (
@@ -21,7 +23,7 @@ export default function LabLayout({ children }: { children: React.ReactNode }) {
           </div>
           <div className="labfoot-row">
             <span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span>
-            <a href="https://github.com/Onkarbytes" target="_blank" rel="noreferrer">GitHub ↗</a>
+            <span className="labfoot-soc">{SOCIALS.map((x) => <a key={x.label} href={x.href} target="_blank" rel="noreferrer">{x.label} ↗</a>)}</span>
             <Link href="/?at=orbit">Return to orbit ↑</Link>
           </div>
         </footer>

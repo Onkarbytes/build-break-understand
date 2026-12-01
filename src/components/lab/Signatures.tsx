@@ -1,11 +1,40 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { DayCell } from "./stage/ArrayScene";
 
-/* One signature interaction per module page. Each is plain SVG/canvas: no WebGL off the landing. */
+/*
+ * One signature interaction per module page. Each is the real module of the probe, rendered in 3D with
+ * the landing's materials and studio light (see ./stage), with a thin HUD layer on top in DOM.
+ */
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const BusScene = dynamic(() => import("./stage/BusScene"), { ssr: false });
+const EngineScene = dynamic(() => import("./stage/EngineScene"), { ssr: false });
+const BoomScene = dynamic(() => import("./stage/BoomScene"), { ssr: false });
+const ArrayScene = dynamic(() => import("./stage/ArrayScene"), { ssr: false });
+const RtgScene = dynamic(() => import("./stage/RtgScene"), { ssr: false });
+const DishScene = dynamic(() => import("./stage/DishScene"), { ssr: false });
+
+/** Corner HUD labels on a stage, in the landing's mono style. */
+function Hud({ tl, tr, bl, br }: { tl?: React.ReactNode; tr?: React.ReactNode; bl?: React.ReactNode; br?: React.ReactNode }) {
+  return (
+    <div className="hud3d" aria-hidden="true">
+      {tl && <span className="h-tl">{tl}</span>}{tr && <span className="h-tr">{tr}</span>}
+      {bl && <span className="h-bl">{bl}</span>}{br && <span className="h-br">{br}</span>}
+      <i className="tick a" /><i className="tick b" /><i className="tick c" /><i className="tick d" />
+    </div>
+  );
+}
+
+/** Runs a callback every frame while mounted (for DOM readouts that shouldn't re-render React). */
+function useTicker(fn: () => void) {
+  const f = useRef(fn); f.current = fn;
+  useEffect(() => { let raf = 0; const tick = () => { f.current(); raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf); }, []);
+}
 
 /* ───────────── About · the bus: six faces, six disciplines ───────────── */
 
@@ -14,32 +43,18 @@ export function HexSchematic({ faces }: { faces: { name: string; note: string }[
   const [auto, setAuto] = useState(true);
   useEffect(() => {
     if (!auto || reduced()) return;
-    const id = setInterval(() => setHot((h) => (h + 1) % faces.length), 2200);
+    const id = setInterval(() => setHot((h) => (h + 1) % faces.length), 3200);
     return () => clearInterval(id);
   }, [auto, faces.length]);
-  const R = 150, pts = Array.from({ length: 6 }, (_, k) => { const a = (k / 6) * Math.PI * 2 - Math.PI / 2; return [Math.cos(a) * R, Math.sin(a) * R]; });
   return (
     <div className="hexspec" onMouseLeave={() => setAuto(true)}>
-      <svg viewBox="-230 -230 460 460" className="hexspec-svg" aria-hidden="true">
-        <circle r="205" className="ring" />
-        <circle r="186" className="ring dash" />
-        {pts.map((p, k) => {
-          const q = pts[(k + 1) % 6], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, l = Math.hypot(mx, my);
-          return (
-            <g key={k} className={`face${hot === k ? " hot" : ""}`}>
-              <path d={`M0 0 L${p[0]} ${p[1]} L${q[0]} ${q[1]} Z`} />
-              <line x1={mx} y1={my} x2={(mx / l) * 196} y2={(my / l) * 196} />
-              <text x={(mx / l) * 214} y={(my / l) * 214}>{String(k + 1).padStart(2, "0")}</text>
-            </g>
-          );
-        })}
-        <polygon points={pts.map((p) => p.join(",")).join(" ")} className="outline" />
-        <circle r="26" className="core" />
-        <text y="5" className="core-t">BBU</text>
-      </svg>
+      <div className="stage-frame tall" data-rv>
+        <BusScene active={hot} />
+        <Hud tl="Module 01 · Bus" tr={<>Face <b>{String(hot + 1).padStart(2, "0")}</b> / 06</>} bl={faces[hot].name} br="Hover a discipline to turn the bus" />
+      </div>
       <ol className="hexspec-list">
         {faces.map((f, k) => (
-          <li key={f.name} className={hot === k ? "hot" : ""} onMouseEnter={() => { setAuto(false); setHot(k); }} onFocus={() => { setAuto(false); setHot(k); }} tabIndex={0}>
+          <li key={f.name} className={hot === k ? "hot" : ""} onMouseEnter={() => { setAuto(false); setHot(k); }} onFocus={() => { setAuto(false); setHot(k); }} onClick={() => { setAuto(false); setHot(k); }} tabIndex={0}>
             <span className="n">{String(k + 1).padStart(2, "0")}</span>
             <span className="t">{f.name}</span>
             <span className="d">{f.note}</span>
@@ -53,44 +68,35 @@ export function HexSchematic({ faces }: { faces: { name: string; note: string }[
 /* ───────────── Projects · engine on the test stand (hold to fire) ───────────── */
 
 export function TestStand() {
-  const [throttle, setThrottle] = useState(0);
-  const firing = useRef(false), t = useRef(0);
-  useEffect(() => {
-    let raf = 0, last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      const target = firing.current ? 1 : 0;
-      t.current += (target - t.current) * Math.min(1, dt * (firing.current ? 1.6 : 3.2));
-      setThrottle((v) => (Math.abs(v - t.current) > 0.004 ? t.current : v));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
+  const throttle = useRef(0);
+  const firing = useRef(false);
+  const last = useRef(0);
+  const read = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const stand = useRef<HTMLDivElement>(null);
+  useTicker(() => {
+    const now = performance.now(), dt = Math.min(0.05, (now - (last.current || now)) / 1000); last.current = now;
+    const target = firing.current ? 1 : 0;
+    throttle.current += (target - throttle.current) * Math.min(1, dt * (firing.current ? 1.4 : 3.5));
+    if (throttle.current < 0.002) throttle.current = 0;
+    const pct = Math.round(throttle.current * 100);
+    if (read.current) read.current.textContent = `${String(pct).padStart(3, "\u2007")}%`;
+    if (bar.current) bar.current.style.transform = `scaleX(${throttle.current.toFixed(3)})`;
+    stand.current?.classList.toggle("hot", throttle.current > 0.6);
+  });
   const on = (v: boolean) => () => { firing.current = v; };
-  const pct = Math.round(throttle * 100);
   return (
-    <div className="stand" style={{ ["--th" as string]: throttle.toFixed(3) }}>
-      <svg viewBox="0 0 400 420" className="stand-svg" aria-hidden="true">
-        <defs>
-          <linearGradient id="bell" x1="0" x2="1"><stop offset="0" stopColor="#3c5a8a" /><stop offset=".45" stopColor="#b48a52" /><stop offset=".7" stopColor="#9aa3ad" /><stop offset="1" stopColor="#5e4f74" /></linearGradient>
-          <radialGradient id="plume" cx=".5" cy="0" r="1"><stop offset="0" stopColor="#fff" /><stop offset=".25" stopColor="#9cc2ff" /><stop offset=".7" stopColor="#1f6bff" stopOpacity=".5" /><stop offset="1" stopColor="#1f6bff" stopOpacity="0" /></radialGradient>
-        </defs>
-        <path d="M40 60 H360 M70 60 V30 M330 60 V30 M120 60 L170 110 M280 60 L230 110" className="frame" />
-        <rect x="165" y="100" width="70" height="40" rx="6" className="chamber" />
-        <path d="M175 140 C175 190 120 230 110 270 H290 C280 230 225 190 225 140 Z" fill="url(#bell)" />
-        <g className="plume">
-          <ellipse cx="200" cy="300" rx="85" ry="120" fill="url(#plume)" />
-          <ellipse cx="200" cy="290" rx="40" ry="80" fill="url(#plume)" className="inner" />
-          {[0, 1, 2, 3].map((k) => <ellipse key={k} cx="200" cy={300 + k * 26} rx={36 - k * 5} ry="8" className="diamond" style={{ animationDelay: `${k * 0.06}s` }} />)}
-        </g>
-        <path d="M20 410 H380" className="frame" />
-      </svg>
+    <div className="stand3d" ref={stand}>
+      <div className="stage-frame wide" onPointerDown={on(true)} onPointerUp={on(false)} onPointerLeave={on(false)} onPointerCancel={on(false)}>
+        <EngineScene throttle={throttle} />
+        <Hud tl="Module 02 · Propulsion" tr="Static fire · test stand" br="Hold anywhere on the stand" />
+      </div>
       <div className="stand-ctl">
-        <button type="button" className="fire" onPointerDown={on(true)} onPointerUp={on(false)} onPointerLeave={on(false)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") firing.current = true; }} onKeyUp={on(false)} onBlur={on(false)}>
-          Hold to fire
+        <button type="button" className="fire" onPointerDown={on(true)} onPointerUp={on(false)} onPointerLeave={on(false)} onPointerCancel={on(false)}
+          onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); firing.current = true; } }} onKeyUp={on(false)} onBlur={on(false)}>
+          <i aria-hidden="true" />Hold to fire
         </button>
-        <span className="readout">Throttle <b>{String(pct).padStart(3, " ")}%</b></span>
+        <div className="throttle" aria-hidden="true"><span>Throttle</span><b ref={read}>{"\u2007\u20070%"}</b><em><i ref={bar} /></em></div>
       </div>
     </div>
   );
@@ -99,73 +105,50 @@ export function TestStand() {
 /* ───────────── Research · live instrument trace ───────────── */
 
 export function Trace() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const read = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const c = ref.current!; const g = c.getContext("2d")!;
-    let raf = 0, w = 0, h = 0, f = 3, a = 0.45, tf = 3, ta = 0.45, t = 0;
-    const size = () => { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); w = r.width; h = r.height; c.width = w * d; c.height = h * d; g.setTransform(d, 0, 0, d, 0, 0); };
-    size();
-    const ro = new ResizeObserver(size); ro.observe(c);
-    const move = (e: PointerEvent) => { const r = c.getBoundingClientRect(); tf = 1 + ((e.clientX - r.left) / r.width) * 11; ta = 0.12 + (1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))) * 0.75; };
-    window.addEventListener("pointermove", move, { passive: true });
-    const still = reduced();
-    const tick = () => {
-      t += still ? 0 : 0.016; f += (tf - f) * 0.08; a += (ta - a) * 0.08;
-      g.clearRect(0, 0, w, h);
-      g.strokeStyle = "rgba(233,231,224,.07)"; g.lineWidth = 1;
-      for (let x = 0; x <= w; x += w / 12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-      for (let y = 0; y <= h; y += h / 6) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-      const wave = (x: number) => { const u = x / w; return Math.sin(u * f * Math.PI * 2 - t * 3) * 0.7 + Math.sin(u * f * 2.7 * Math.PI * 2 + t * 1.3) * 0.22 + Math.sin(u * 61 + t * 9) * 0.04; };
-      for (const [width, alpha] of [[10, 0.08], [4, 0.25], [1.6, 1]] as const) {
-        g.beginPath();
-        for (let x = 0; x <= w; x += 2) { const y = h / 2 - wave(x) * a * h * 0.45; if (x === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-        g.strokeStyle = `rgba(106,157,255,${alpha})`; g.lineWidth = width; g.stroke();
-      }
-      if (read.current) read.current.textContent = `f ${f.toFixed(2)} · A ${a.toFixed(2)}`;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); window.removeEventListener("pointermove", move); };
-  }, []);
+  const read = useRef<HTMLElement>(null);
+  const tune = useRef<{ f: number; a: number } | null>(null);
+  useEffect(() => { import("./stage/BoomScene").then((m) => { tune.current = m.TUNE; }); }, []);
+  useTicker(() => { const t = tune.current; if (t && read.current) read.current.textContent = `f ${t.f.toFixed(2)} · A ${t.a.toFixed(2)}`; });
   return (
-    <div className="trace">
-      <canvas ref={ref} aria-hidden="true" />
-      <span className="trace-read" ref={read} aria-hidden="true" />
-      <span className="trace-hint" aria-hidden="true">Move to tune the instrument</span>
+    <div className="stage-frame bleed trace3d">
+      <BoomScene />
+      <Hud tl="Module 03 · Instrument boom" tr="Simulated spectrum · waterfall of the last 56 sweeps" bl={<b ref={read}>f 3.00 · A 0.45</b>} br="Move the cursor to tune: ← → frequency · ↑ ↓ amplitude" />
     </div>
   );
 }
 
-/* ───────────── Journal · solar-cell calendar: one cell per day, lit by an entry ───────────── */
+/* ───────────── Journal · solar array: one cell per day, lit by an entry ───────────── */
+
+const WEEKS = 28;
 
 export function SolarCalendar({ entries, start }: { entries: { date: string; title: string; slug: string }[]; start: string }) {
+  const router = useRouter();
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
-  const weeks = 26;
-  const cells = useMemo(() => {
+  const days = useMemo<DayCell[]>(() => {
     const byDate = new Map(entries.map((e) => [e.date, e]));
-    const s = new Date(`${start}T12:00:00Z`); s.setUTCDate(s.getUTCDate() - s.getUTCDay());
+    // begin a few weeks before the first entry so the wing reads as a calendar, not a single lit cell
+    const s = new Date(`${start}T12:00:00Z`); s.setUTCDate(s.getUTCDate() - s.getUTCDay() - 7 * 3);
     const today = new Date().toISOString().slice(0, 10);
-    return Array.from({ length: weeks * 7 }, (_, i) => {
+    return Array.from({ length: WEEKS * 7 }, (_, i) => {
       const d = new Date(s); d.setUTCDate(s.getUTCDate() + i);
-      const iso = d.toISOString().slice(0, 10);
-      return { iso, entry: byDate.get(iso), today: iso === today, future: iso > today };
+      const iso = d.toISOString().slice(0, 10), e = byDate.get(iso);
+      return { iso, title: e?.title, slug: e?.slug, today: iso === today, future: iso > today };
     });
   }, [entries, start]);
+  const fmt = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   return (
-    <div className="solar">
-      <div className="solar-grid" role="grid" aria-label="Journal entries by day" onMouseLeave={() => setTip(null)}>
-        {cells.map((c, i) => {
-          const label = `${c.iso}${c.entry ? `: ${c.entry.title}` : c.future ? "" : ": no entry"}`;
-          const cls = `cell${c.entry ? " lit" : ""}${c.today ? " today" : ""}${c.future ? " future" : ""}`;
-          const show = (e: React.MouseEvent | React.FocusEvent) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); setTip({ x: r.left + r.width / 2, y: r.top, text: label }); };
-          return c.entry
-            ? <Link key={i} href={`/journal/${c.entry.slug}`} className={cls} aria-label={label} onMouseEnter={show} onFocus={show} style={{ ["--d" as string]: `${(i % 7) * 0.03 + Math.floor(i / 7) * 0.015}s` }} />
-            : <span key={i} className={cls} onMouseEnter={show} aria-hidden="true" style={{ ["--d" as string]: `${(i % 7) * 0.03 + Math.floor(i / 7) * 0.015}s` }} />;
-        })}
+    <div className="solar3d" role="group" aria-label="Journal entries by day">
+      <div className="stage-frame bleed" onMouseLeave={() => setTip(null)}>
+        <ArrayScene
+          days={days}
+          onHover={(i, x, y) => setTip(i === null ? null : { x, y, text: `${fmt(days[i].iso)}${days[i].title ? ` · ${days[i].title}` : days[i].future ? " · ahead" : " · no entry"}` })}
+          onPick={(i) => { const d = days[i]; if (d.slug) router.push(`/journal/${d.slug}`); }}
+        />
+        <Hud tl="Module 04 · Solar arrays" tr={`${WEEKS} weeks · one cell per day`} br="Hover a cell · click a lit one to read it" />
       </div>
       {tip && <span className="solar-tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</span>}
-      <div className="solar-legend"><span><i className="cell" /> No entry</span><span><i className="cell lit" /> Entry</span><span><i className="cell today" /> Today</span></div>
+      <div className="solar-legend"><span><i className="sw" /> No entry</span><span><i className="sw lit" /> Entry</span><span><i className="sw today" /> Today</span><span><i className="sw future" /> Ahead</span></div>
+      <ul className="sr-only">{entries.map((e) => <li key={e.slug}><Link href={`/journal/${e.slug}`}>{fmt(e.date)}: {e.title}</Link></li>)}</ul>
     </div>
   );
 }
@@ -173,78 +156,56 @@ export function SolarCalendar({ entries, start }: { entries: { date: string; tit
 /* ───────────── Prometheus · the RTG core, warming as you get close ───────────── */
 
 export function Core() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    const move = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect(), d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
-      el.style.setProperty("--heat", Math.max(0, 1 - d / (r.width * 0.9)).toFixed(3));
-    };
-    window.addEventListener("pointermove", move, { passive: true });
-    return () => window.removeEventListener("pointermove", move);
-  }, []);
+  const read = useRef<HTMLElement>(null);
+  const mod = useRef<{ HEAT: { v: number }; IGNITE: { n: number } } | null>(null);
+  useEffect(() => { import("./stage/RtgScene").then((m) => { mod.current = m; }); }, []);
+  useTicker(() => { const h = mod.current?.HEAT; if (h && read.current) read.current.textContent = `${Math.round(h.v * 100)}%`; });
   return (
-    <div className="core" ref={ref}>
-      <svg viewBox="-200 -200 400 400" aria-hidden="true">
-        <defs>
-          <filter id="shimmer" x="-30%" y="-30%" width="160%" height="160%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.012 0.04" numOctaves="2" seed="3">
-              <animate attributeName="baseFrequency" dur="9s" values="0.012 0.04;0.016 0.05;0.012 0.04" repeatCount="indefinite" />
-            </feTurbulence>
-            <feDisplacementMap in="SourceGraphic" scale="10" />
-          </filter>
-          <radialGradient id="glow"><stop offset="0" stopColor="#cfe0ff" /><stop offset=".35" stopColor="#1f6bff" /><stop offset="1" stopColor="#1f6bff" stopOpacity="0" /></radialGradient>
-        </defs>
-        <circle r="190" fill="url(#glow)" className="halo" filter="url(#shimmer)" />
-        {Array.from({ length: 8 }, (_, k) => <rect key={k} x="62" y="-5" width="96" height="10" rx="2" transform={`rotate(${k * 45})`} className="fin" />)}
-        <circle r="64" className="can" />
-        <circle r="64" className="band" />
-        <circle r="30" className="heart" />
-      </svg>
+    <div className="stage-frame tall core3d" data-rv onPointerDown={() => { if (mod.current) mod.current.IGNITE.n++; }}>
+      <RtgScene />
+      <Hud tl="Module 05 · RTG power core" tr="Upcoming · a toy model, 5,000 particles" bl={<>Core heat <b ref={read}>0%</b></>} br="Get close to heat it · click to ignite" />
     </div>
   );
 }
 
 /* ───────────── Contact · the antenna turns to follow you ───────────── */
 
+const HELLO: [string, string][] = [["H", "...."], ["E", "."], ["L", ".-.."], ["L", ".-.."], ["O", "---"]];
+
 export function Uplink({ channels }: { channels: { label: string; detail: string; href: string }[] }) {
-  const dish = useRef<SVGGElement>(null);
-  const wrap = useRef<HTMLDivElement>(null);
   const [lock, setLock] = useState<string | null>(null);
-  useEffect(() => {
-    let raf = 0, ang = -20, target = -20;
-    const move = (e: PointerEvent) => {
-      const svg = dish.current?.ownerSVGElement; if (!svg) return;
-      const r = svg.getBoundingClientRect(), cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.62;
-      target = Math.max(-75, Math.min(75, (Math.atan2(e.clientX - cx, cy - e.clientY) * 180) / Math.PI));
-    };
-    const tick = () => { ang += (target - ang) * 0.08; dish.current?.setAttribute("transform", `rotate(${ang.toFixed(2)})`); raf = requestAnimationFrame(tick); };
-    window.addEventListener("pointermove", move, { passive: true });
-    raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", move); };
-  }, []);
+  // touch screens can't hover a channel, so the dish keys its hello to Earth on its own there
+  const [touch, setTouch] = useState(false);
+  useEffect(() => { setTouch(window.matchMedia("(hover: none)").matches); }, []);
+  const link = useRef<{ state: number; letter: number } | null>(null);
+  const letters = useRef<(HTMLElement | null)[]>([]);
+  const status = useRef<HTMLElement>(null);
+  useEffect(() => { import("./stage/DishScene").then((m) => { link.current = m.LINK; }); }, []);
+  useTicker(() => {
+    const l = link.current; if (!l) return;
+    letters.current.forEach((el, i) => { if (el) el.dataset.s = l.state < 2 ? "" : i === l.letter ? "on" : l.letter < 0 || i < l.letter ? "sent" : ""; });
+    if (status.current) status.current.textContent = l.state === 0 ? "Searching" : l.state === 1 ? "Acquiring Earth" : "Transmitting";
+  });
   return (
-    <div className="uplink" ref={wrap}>
-      <svg viewBox="-160 -170 320 260" className="uplink-svg" aria-hidden="true">
-        <path d="M-70 80 L0 10 L70 80 M-40 80 H40" className="mast" />
-        <g ref={dish}>
-          <path d="M-90 -20 Q0 40 90 -20" className="dish" />
-          <path d="M-90 -20 L0 -110 L90 -20 M0 18 L0 -110" className="strut" />
-          <circle cy="-112" r="6" className="feed" />
-          <path d="M0 -118 L0 -170" className={`beam${lock ? " on" : ""}`} />
-        </g>
-        <circle r="7" cy="10" className="hub" />
-      </svg>
-      <div className="uplink-status" aria-live="polite">{lock ? <>Locked on <b>{lock}</b></> : <>Searching for a signal…</>}</div>
-      <ul className="channels">
-        {channels.map((c) => (
-          <li key={c.label}>
-            <a href={c.href} target="_blank" rel="noreferrer" onMouseEnter={() => setLock(c.label)} onMouseLeave={() => setLock(null)} onFocus={() => setLock(c.label)} onBlur={() => setLock(null)} data-magnetic>
-              <span className="ch-l">{c.label}</span><span className="ch-d">{c.detail}</span><span className="ch-a" aria-hidden="true">↗</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+    <div className="uplink">
+      <div className="stage-frame tall">
+        <DishScene locked={!!lock || touch} />
+        <Hud tl="Module 06 · High-gain antenna" tr={<><b ref={status}>Searching</b>{lock && <> · {lock}</>}</>}
+          bl={<span className="morse" aria-hidden="true">{HELLO.map(([c, m], i) => <span key={i} ref={(el) => { letters.current[i] = el; }}><b>{c}</b><i>{m}</i></span>)}</span>}
+          br={lock || touch ? "Keying HELLO to Earth" : "It follows your cursor"} />
+      </div>
+      <div className="uplink-side">
+        <div className="uplink-status" aria-live="polite">{lock ? <>Link to Earth via <b>{lock}</b></> : <>Pick a channel to point the dish home</>}</div>
+        <ul className="channels">
+          {channels.map((c) => (
+            <li key={c.label}>
+              <a href={c.href} target="_blank" rel="noreferrer" onMouseEnter={() => setLock(c.label)} onMouseLeave={() => setLock(null)} onFocus={() => setLock(c.label)} onBlur={() => setLock(null)} data-magnetic>
+                <span className="ch-l">{c.label}</span><span className="ch-d">{c.detail}</span><span className="ch-a" aria-hidden="true">↗</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

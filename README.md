@@ -7,7 +7,7 @@ An independent engineering journey. This is the BBU website, rebuilt from scratc
 - **Next.js 16** (App Router) + **TypeScript**
 - **React Three Fiber** + **three.js** for the 3D landing; **drei** is installed for upcoming work
 - **@react-three/postprocessing** for bloom, vignette and the impact jolt
-- **marked** turns the Markdown in `content/` into the project, research and journal pages
+- **marked** + **sanitize-html** turn the Markdown stored in **Cloudflare D1** into the project, research and journal pages; **BBU Studio** (`/admin`, Tiptap editor) writes them
 - **Lenis** for smooth scrolling
 - No backend yet. Publishing comes later.
 
@@ -48,17 +48,32 @@ Each probe module opens its own page. Pick a module in the exploded view and pre
 
 | Page | Signature interaction |
 | --- | --- |
-| `/about` | Hex schematic of the bus: six faces, one per discipline |
-| `/projects` | Engine on a test stand. Hold to fire. |
-| `/research` | Oscilloscope trace you tune with the cursor |
-| `/journal` | Solar-cell calendar: one lit cell per day with an entry |
-| `/prometheus` | RTG core that heats up as the cursor gets close (upcoming) |
-| `/contact` | Dish that turns toward the cursor and locks onto a channel |
+| `/about` | The 3D bus turns to present the face for each discipline |
+| `/projects` | The engine on a test stand. Hold to fire a live plume. |
+| `/research` | The sensor head reads out a glowing trace you tune with the cursor |
+| `/journal` | A solar-array wing where every cell is a day; lit cells are entries |
+| `/prometheus` | The RTG core warms as the cursor gets close (upcoming) |
+| `/contact` | The high-gain dish tracks the cursor and locks a beam onto a channel |
+
+Every module page renders the same solid parts as the landing (`src/lib/probeParts.ts`), lit by the same kind of studio environment. Canvases only render while on screen.
 | anything else | "Lost signal." 404 with live static |
 
-## Adding a project, research note or journal entry
+## Posting (projects, research notes, journal entries)
 
-Add a Markdown file to `content/projects/`, `content/research/` or `content/journal/`. Copy the `_template.md` in that folder; `content/README.md` explains each field. Files starting with `_` are ignored, and `draft: true` hides an entry from production builds. The page, the list and the journal calendar update on the next build.
+Posts live in a **Cloudflare D1** database (SQLite at the edge) and are written in **BBU Studio** at `/admin`. Full setup, schema and security notes: [docs/cms-cloudflare.md](docs/cms-cloudflare.md). To put the site live from scratch, follow [docs/DEPLOY.md](docs/DEPLOY.md).
+
+1. Once: `npm install`, then `npm run db:migrate:local` creates the local database in `.wrangler/state`. `npm run db:import` copies the old Markdown posts from `content/` into it.
+2. `npm run dev`, then open http://localhost:3000/admin. There's no sign-in under `npm run dev` (it only listens on this computer; `npm run dev:lan` opens it to your network for phone testing, without the admin lock, so use it on a network you trust).
+3. **Overview** shows drafts in progress and each section. **Posts** lists everything, with search, filters and sorting.
+4. **New post** creates a draft. The editor autosaves. Type `/` for headings, lists, code, images and video, or paste a YouTube or Instagram link to embed it. Images are added by link (a file in `public/posts/` or an https address): Studio stores text only. **Side by side** shows the real post page next to the editor, drafts included.
+5. The settings panel holds the date, address, status and discipline, tags, cover image, featured video, links, and a link-preview card.
+6. **Publish** makes the post public straight away (pages read D1 on each request). No commit or rebuild needed.
+
+Every post ends with a "Challenge this" strip linking to where people can respond (the post's YouTube, Instagram or GitHub, or BBU's channels). There are no on-site comments yet. The RSS feed is at `/feed.xml`: set `NEXT_PUBLIC_SITE_URL` to the live address so its links are absolute.
+
+**Security, in short:** Cloudflare Access guards `/admin/*` and `/api/admin/*` at the edge, and every admin page and API handler verifies the Access JWT again (`src/lib/studio/access.ts`), with an email allow-list. Every write is validated with zod, every query is parameterised, post HTML is sanitised before it renders, and strict security headers (CSP and friends) are set in `next.config.ts`. `npm test` runs the security tests.
+
+Studio code: `src/app/admin`, `src/app/api/admin`, `src/components/studio`, `src/lib/studio`, `src/lib/db`. Schema: `migrations/`.
 
 ## Brand
 
@@ -75,7 +90,10 @@ src/
   components/lab/
     Shell.tsx               page nav, fly-in wipe, magnetic controls, scroll reveals
     ModuleHeader.tsx        module title block with previous/next module
-    Signatures.tsx          the per-page interactions (hex schematic, test stand, trace, calendar, core, uplink, static)
+    Signatures.tsx          the per-page interactions: a 3D stage plus a thin HUD and the DOM controls
+    stage/                  the 3D module scenes (no SSR). Stage.tsx = shared canvas, studio light, bloom, pointer;
+                            useProbePart.tsx renders one probe module with the landing's materials;
+                            BusScene, EngineScene, BoomScene, ArrayScene, RtgScene, DishScene
     Entries.tsx             entry lists, empty states, entry article
   components/landing/
     Landing.tsx             DOM overlay (preloader, pill nav, HUD, act copy, labels, panel, cursor) + the Canvas
@@ -94,8 +112,13 @@ src/
     planet.ts               procedural terrain, biomes, city lights, orbit geometry
     textures.ts             canvas-drawn textures: solar cells, foil crinkle normals, heat tint, radiator
     probe.ts                probe modules, particle sampling, shards
-    content.ts              reads content/ (front matter + Markdown)
-content/                    projects, research and journal entries as Markdown
+    probeParts.ts           solid probe geometry + PBR materials, per module (landing and module pages)
+    content.ts              published posts for the public pages (from D1)
+    render.ts, sanitize.ts  Markdown -> sanitised HTML, video embeds
+    db/                     D1 binding + every SQL query (parameterised)
+    studio/                 Studio model, zod schemas, Access JWT check, admin route wrapper
+migrations/                 D1 schema (posts, videos)
+content/                    the old Markdown posts, kept for `npm run db:import`
 docs/
   landing-prototype.html    the single-file prototype this was ported from
 ```

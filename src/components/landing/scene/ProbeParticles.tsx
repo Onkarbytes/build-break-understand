@@ -1,6 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
+import { particleCount, tier } from "@/lib/perf";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { PLANET_PARKED, PLANET_RADIUS } from "@/lib/planet";
@@ -50,10 +51,21 @@ const fragmentShader = /* glsl */ `
   }`;
 
 /** The probe as particles: launch from the planet, rigid-shard physics for the Break act, labels for Understand. */
+/** Which column each module's label sits in (-1 left, 1 right), remembered between frames. */
+const labelSide: number[] = [];
+/** Narrow screens: which of the two bottom columns each label sits in, kept between frames (hysteresis, like labelSide). */
+let narrowSide: number[] = [];
+/** Narrow screens: top-to-bottom order inside each column, kept between frames. */
+const narrowOrder: Record<number, number[]> = { [-1]: [], [1]: [] };
+/** Narrow screens: x where each column's leader lines end (just past its widest label), set per frame. */
+const gutter: Record<number, number> = { [-1]: 0, [1]: 0 };
+/** Narrow screens: the top of the phone pill nav, measured on resize, so the labels stop above it. */
+const navTop = { w: 0, h: 0, y: 0 };
+
 export default function ProbeParticles() {
   const { camera, gl, size } = useThree();
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-  const count = small ? 38000 : 76000;
+  const count = particleCount(tier(), small);
 
   const sim = useMemo(() => {
     const cloud = buildProbe(count);
@@ -84,7 +96,7 @@ export default function ProbeParticles() {
       uniforms: {
         uBuild: { value: 0 }, uUnd: { value: 0 }, uHover: { value: -1 }, uShards: { value: tex }, uShardN: { value: NS },
         uPartOff: { value: partOff }, uMouse: { value: new THREE.Vector3(99, 99, 99) }, uMouseOn: { value: 0 },
-        uSize: { value: small ? 24 : 19 }, uPix: { value: 1 },
+        uSize: { value: (small ? 24 : 19) * (tier() === "lite" ? 1.25 : 1) /* fewer, slightly larger points in lite */ }, uPix: { value: 1 },
       },
     });
     return {
@@ -135,17 +147,22 @@ export default function ProbeParticles() {
     if (mw && sim.prevMouse && dt > 0) { mvx = (mw.x - sim.prevMouse.x) / dt; mvy = (mw.y - sim.prevMouse.y) / dt; mvz = (mw.z - sim.prevMouse.z) / dt; mspd = Math.hypot(mvx, mvy, mvz); }
     sim.prevMouse = mw ? mw.clone() : null;
 
-    // debris strike on the starboard wing when the Break act begins
-    if (p > 0.42 && !sim.exploded) { sim.exploded = true; blast(2.6, 0.4, 1.4, 9, 5.5); blast(0, 0, 0, 4, 1.5); if (p < 0.6) S.impact = 1; }
+    // debris strike on the starboard wing when the Break act begins.
+    // Reduced motion: no chromatic jolt, and the probe cracks open gently (low power, heavy drag) instead of flying apart.
+    const calm = S.reduced;
+    // calm: place the shards where the blast would send them a short way off, with no flight
+    const settle = () => { for (let i = 0; i < sim.NS; i++) { for (let k = 0; k < 3; k++) { off[i * 3 + k] += vel[i * 3 + k] * 0.18; vel[i * 3 + k] = 0; } ang[i] += angV[i] * 0.18; angV[i] = 0; } };
+    if (p > 0.42 && !sim.exploded) { sim.exploded = true; blast(2.6, 0.4, 1.4, 9, 5.5); blast(0, 0, 0, 4, 1.5); if (calm) settle(); else if (p < 0.6) S.impact = 1; }
     if (p < 0.36) sim.exploded = false;
-    if (S.strike) { S.strike = false; if (mw && free) { blast(mw.x, mw.y, mw.z, 2.2, 6); S.impact = Math.max(S.impact, 0.6); } }
+    if (S.strike) { S.strike = false; if (mw && free) { blast(mw.x, mw.y, mw.z, 2.2, 6); if (calm) settle(); else S.impact = Math.max(S.impact, 0.6); } }
+    if (calm && !free) { off.fill(0); vel.fill(0); ang.fill(0); angV.fill(0); } // reassemble instantly instead of springing home
 
     // rigid shards: free flight with drag in Break, critically damped springs home otherwise
     const drag = Math.pow(free ? 0.99 : 0.86, dt * 60), spring = free ? 0 : 38;
     let moving = 0, peak = 0;
     for (let i = 0; i < sim.NS; i++) {
       const o = i * 3, C = cloud.shards[i].c;
-      if (free && mw && mspd > 0.4) {
+      if (free && mw && mspd > 0.4 && !calm) {
         const dx = C[0] + off[o] - mw.x, dy = C[1] + off[o + 1] - mw.y, dz = C[2] + off[o + 2] - mw.z, dd = dx * dx + dy * dy + dz * dz;
         if (dd < 0.9) { const f = (1 - dd / 0.9) * 0.09; vel[o] += mvx * f; vel[o + 1] += mvy * f; vel[o + 2] += mvz * f; angV[i] += (R() - 0.5) * mspd * f; }
       }
@@ -167,7 +184,7 @@ export default function ProbeParticles() {
     sim.partOff.forEach((v, i) => v.set(EXPLODE[i][0] * und, EXPLODE[i][1] * und, EXPLODE[i][2] * und));
     const u = mat.uniforms;
     u.uBuild.value = S.build; u.uUnd.value = und; u.uHover.value = S.hover;
-    if (mw && !free) { u.uMouse.value.copy(mw); u.uMouseOn.value += (1 - u.uMouseOn.value) * 0.1; } else u.uMouseOn.value *= 0.9;
+    if (mw && !free && !calm) { u.uMouse.value.copy(mw); u.uMouseOn.value += (1 - u.uMouseOn.value) * 0.1; } else u.uMouseOn.value *= 0.9;
     if (S.dom.mov) S.dom.mov.textContent = String(moving);
     if (S.dom.v) S.dom.v.textContent = peak.toFixed(1);
 
@@ -183,10 +200,47 @@ export default function ProbeParticles() {
       (S.anchors[i] ??= new THREE.Vector3()).copy(sim.proj);
       sim.proj.project(camera);
       const ax = (sim.proj.x * 0.5 + 0.5) * W, ay = (-sim.proj.y * 0.5 + 0.5) * H;
-      return { i, ax, ay, side: narrow ? -1 : ax < W * 0.5 ? -1 : 1, ly: ay };
+      // side with hysteresis: an anchor near the middle (the nozzle sits right under the bus) keeps its side
+      // until it is clearly across, so camera sway can't flip its label left/right every frame
+      const prev = labelSide[i], off = ax - W * 0.5, band = W * 0.07;
+      const side = narrow ? -1 : prev && Math.abs(off) < band ? prev : off < 0 ? -1 : 1;
+      labelSide[i] = side;
+      return { i, ax, ay, side, ly: ay };
     });
-    if (narrow) [...placed].sort((a, b) => a.ay - b.ay).forEach((q, n) => { q.ly = H - 110 - (5 - n) * 46; });
-    else [-1, 1].forEach((sd) => {
+    if (narrow) {
+      // Two columns of three under the probe, above the pill nav. One column of six was taller than the space
+      // between the probe and the nav, so its top labels sat on the probe and the last one hid behind the nav.
+      if (navTop.w !== W || navTop.h !== H) {
+        const nav = document.querySelector(".pillnav")?.getBoundingClientRect();
+        navTop.w = W; navTop.h = H; navTop.y = nav && nav.top > H * 0.5 ? nav.top : H - 24;
+      }
+      // the three leftmost anchors take the left column; a pair only swaps once clearly across, so sway can't flip it
+      if (narrowSide.length !== placed.length) {
+        narrowSide = [];
+        [...placed].sort((a, b) => a.ax - b.ax).forEach((q, n) => { narrowSide[q.i] = n < placed.length / 2 ? -1 : 1; });
+      }
+      const lft = placed.filter((q) => narrowSide[q.i] < 0), rgt = placed.filter((q) => narrowSide[q.i] > 0);
+      const a = lft.reduce((m, q) => (q.ax > m.ax ? q : m), lft[0]), b = rgt.reduce((m, q) => (q.ax < m.ax ? q : m), rgt[0]);
+      if (a && b && a.ax - b.ax > W * 0.06) { narrowSide[a.i] = 1; narrowSide[b.i] = -1; }
+      const rows = Math.ceil(placed.length / 2), pitch = 46, bottom = navTop.y - 16 - 23;
+      [-1, 1].forEach((sd) => {
+        const col = placed.filter((q) => narrowSide[q.i] === sd);
+        // every leader line in a column ends on one shared x past its widest label, so no line runs through a label
+        const tw = Math.max(0, ...col.map((q) => S.labels[q.i]?.el?.offsetWidth ?? 0));
+        const gx = (gutter[sd] = sd < 0 ? colL + tw + 10 : colR - tw - 10), gy = bottom - (rows - 1) * pitch * 0.5;
+        // order the rows by each anchor's angle seen from the gutter (steepest on top), so the lines never cross;
+        // neighbours only swap once clearly out of order, so camera sway can't shuffle the column every frame
+        const ang: Record<number, number> = {};
+        col.forEach((q) => { ang[q.i] = sd * Math.atan2(q.ax - gx, gy - q.ay); });
+        let ord = narrowOrder[sd].filter((i) => i in ang);
+        if (ord.length !== col.length) ord = col.map((q) => q.i).sort((a, b) => ang[a] - ang[b]);
+        for (let pass = 0; pass < ord.length; pass++)
+          for (let n = 0; n < ord.length - 1; n++)
+            if (ang[ord[n]] - ang[ord[n + 1]] > 0.04) [ord[n], ord[n + 1]] = [ord[n + 1], ord[n]];
+        narrowOrder[sd] = ord;
+        ord.forEach((i, n) => { const q = placed[i]; q.side = sd; q.ly = bottom - (rows - 1 - n) * pitch; });
+      });
+    } else [-1, 1].forEach((sd) => {
       const col = placed.filter((q) => q.side === sd).sort((a, b) => a.ay - b.ay);
       let minY = 120;
       col.forEach((q) => { q.ly = Math.max(q.ly, minY); minY = q.ly + 66; });
@@ -197,13 +251,13 @@ export default function ProbeParticles() {
       const L = S.labels[q.i]; if (!L?.el) return;
       const tw = L.el.offsetWidth, left = q.side < 0, hot = S.hover === q.i;
       L.el.tabIndex = show ? 0 : -1;
-      L.el.classList.toggle("right", left && !narrow);
+      L.el.classList.toggle("right", narrow ? !left : left);
       L.el.classList.toggle("hot", hot);
       L.el.style.left = `${left ? colL : colR - tw}px`;
       L.el.style.top = `${q.ly}px`;
       if (L.line) {
         L.line.setAttribute("x1", String(q.ax)); L.line.setAttribute("y1", String(q.ay));
-        L.line.setAttribute("x2", String(left ? colL + tw + 10 : colR - tw - 10)); L.line.setAttribute("y2", String(q.ly));
+        L.line.setAttribute("x2", String(narrow ? gutter[q.side] : left ? colL + tw + 10 : colR - tw - 10)); L.line.setAttribute("y2", String(q.ly));
         L.line.setAttribute("class", hot ? "hot" : "");
       }
       if (L.dot) { L.dot.setAttribute("cx", String(q.ax)); L.dot.setAttribute("cy", String(q.ay)); L.dot.setAttribute("class", hot ? "hot" : ""); }
