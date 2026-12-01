@@ -1,10 +1,10 @@
 /**
  * The person who runs the lab, shown at the top of About.
- * Only real facts go here. `name` and `role` are left empty until Onkie writes them; empty fields are not shown
+ * Only real facts go here. Empty fields are not shown
  * (the GitHub handle stands in for the name). `why` is Onkie's own description of why BBU exists, word for word.
  */
 export const OPERATOR = {
-  name: "",
+  name: "Onkar",
   /** One line, e.g. what you do and what you're learning in public. */
   role: "",
   handle: "Onkarbytes",
