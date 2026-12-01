@@ -8,6 +8,7 @@ import { buildLog } from "@/lib/buildinfo";
 import { award, EGGS, EGG_TOTAL, foundEggs } from "@/lib/eggs";
 import { openOverlay } from "@/lib/overlay";
 import { tier } from "@/lib/perf";
+import { useExit } from "@/lib/useExit";
 import { SOCIALS } from "@/lib/socials";
 import { callsign, firstVisit, visited } from "@/lib/visits";
 
@@ -53,6 +54,7 @@ const pad = (s: string, n: number) => s + " ".repeat(Math.max(1, n - s.length));
 
 export default function Console() {
   const [open, setOpen] = useState(false);
+  const { shown, leaving } = useExit(open);
   const [lines, setLines] = useState<Line[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -333,7 +335,7 @@ export default function Console() {
   };
 
   return (
-    <div className="kon" hidden={!open} data-lenis-prevent>
+    <div className={`kon${leaving ? " out" : ""}`} hidden={!shown} inert={leaving} data-lenis-prevent>
       <button type="button" className="kon-scrim" aria-label="Close console" tabIndex={-1} onClick={close} />
       <section className="kon-win" role="dialog" aria-modal="true" aria-labelledby="kon-h">
         <header className="kon-bar">

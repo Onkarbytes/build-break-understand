@@ -59,7 +59,7 @@ body { font-family: var(--body); overflow-x: hidden; }
 
 #c0 { left: max(20px, env(safe-area-inset-left, 0px)); bottom: 15vh; }
 /* sized by width AND height: width alone let the three lines climb into the HUD wordmark on short laptop screens */
-#c0 h1 { font-size: clamp(48px, min(12.5vw, calc(32vh - 66px)), 210px); }
+#c0 h1 { font-size: clamp(min(48px, 12.5vw), min(12.5vw, calc(32vh - 66px)), 210px); } /* the floor gives way under 384px wide, where the last line's dot ran 3px off a 360px phone */
 #c0 h1 em { font-style: normal; color: var(--signal); }
 
 .actcopy { top: 22vh; max-width: min(520px, 86vw); }
@@ -293,7 +293,7 @@ body.past .hud, body.past #labels, body.past .copy, body.past #panel { opacity: 
 .signoff .orbits i { position: absolute; left: 50%; top: 110%; width: 160vw; height: 60vw; margin-left: -80vw; border: 1px solid rgba(233, 231, 224, .22); border-radius: 50%; animation: spin 60s linear infinite; }
 .signoff .orbits i:nth-child(2) { width: 120vw; height: 46vw; margin-left: -60vw; animation-duration: 44s; animation-direction: reverse; }
 .signoff .orbits i:nth-child(3) { width: 80vw; height: 30vw; margin-left: -40vw; animation-duration: 30s; }
-.eot { position: relative; font-size: clamp(56px, 11vw, 190px); text-transform: none; line-height: .84; max-width: 9ch; }
+.eot { position: relative; font-size: clamp(min(56px, 14.5vw), 11vw, 190px); text-transform: none; line-height: .84; max-width: 9ch; } /* the floor gives way on 360px phones, where "transmission." ran 5px off the edge */
 .eot .eot-w { display: inline-block; white-space: nowrap; }
 .eot .eot-w span { display: inline-block; transition: transform .45s cubic-bezier(.34, 1.7, .5, 1), color .3s; }
 .eot:hover .eot-w span { transform: translateY(calc(sin(var(--i) * 0.9) * -0.08em)) rotate(calc(sin(var(--i) * 1.3) * 4deg)); }
@@ -314,6 +314,7 @@ body.past .hud, body.past #labels, body.past .copy, body.past #panel { opacity: 
   .log-head { position: static; }
   .wp p { font-size: 13px; }
   .tag-wip { left: calc(50% + 4vw); top: calc(50% - 31vh); }
+  @media (max-width: 400px) { .tag-wip { left: auto; right: 14px; } } /* stays inside a 360px screen */
   /* in flow on narrow screens: pad instead of offsetting, or the full-width block pokes past the viewport and the phone lays the whole landing out wider than the screen */
   .traj-head { position: relative; left: 0; padding: 0 max(20px, 6vw); }
 }
@@ -437,6 +438,8 @@ body.blueprint::after { content: ""; position: fixed; inset: 0; z-index: 1; poin
 .net-s small { font-size: var(--fs-micro); color: var(--on-signal); background: var(--signal); padding: 2px 5px; }
 .net-s:hover, .net-s:focus-visible { color: var(--signal-text); outline: none; }
 @media (max-width: 700px) { .asm-copy ol, .net-copy p { display: none; } .asm-copy, .net-copy { top: 72px; } .net-d { font-size: 13px; } }
+/* phones on their side: too short for the section copy and the diagram's labels at once */
+@media (max-height: 500px) and (orientation: landscape) { .asm-copy ol, .net-copy p { display: none; } .asm-copy, .net-copy { top: 64px; } .asm-copy h2, .net-copy h2 { font-size: 32px; } }
 @media (prefers-reduced-motion: reduce) { .net-hub, .net-d, .net-s, .asm-copy li { transition: none; } }
 .asm-frame::after, .net-frame::after { content: ""; position: absolute; inset: calc(var(--zz) * 20%) calc(var(--zz) * 24%); border-radius: calc(var(--zz) * 28px); border: 1px solid rgba(233, 231, 224, calc(var(--zz) * .35)); pointer-events: none; }
 .asm-frame, .net-frame { background: radial-gradient(120% 90% at 50% 40%, #151a22, var(--obsidian)); }
@@ -449,6 +452,8 @@ body.blueprint::after { content: ""; position: fixed; inset: 0; z-index: 1; poin
 .msheet { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; padding: calc(20px + env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); background: rgba(17, 19, 21, .97); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); overflow-y: auto; overscroll-behavior: contain; animation: msheet-in .35s cubic-bezier(.2, .8, .2, 1); }
 .msheet[hidden] { display: none; }
 @keyframes msheet-in { from { opacity: 0; } }
+.msheet.out { pointer-events: none; animation: msheet-out var(--t-2) var(--ease-in) forwards; } /* closing: a short fade (useExit) */
+@keyframes msheet-out { to { opacity: 0; } }
 .msheet-top { display: flex; justify-content: space-between; align-items: center; }
 .msheet-eyebrow { font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--signal-text); }
 .msheet-close { font: 500 12px/1 var(--display); letter-spacing: .04em; color: var(--bone); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 12px 18px; cursor: pointer; }

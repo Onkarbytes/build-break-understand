@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useExit } from "@/lib/useExit";
 import { MODULES } from "@/lib/probe";
 import { VERSION } from "@/lib/brand";
 import { EGG_TOTAL, foundEggs } from "@/lib/eggs";
@@ -132,6 +133,7 @@ function star(g: CanvasRenderingContext2D, x: number, y: number, r: number, c: s
 
 export default function Patch() {
   const [open, setOpen] = useState(false);
+  const { shown, leaving } = useExit(open);
   const [stats, setStats] = useState({ mods: 0, eggs: 0, cs: "" });
   const cv = useRef<HTMLCanvasElement>(null);
   const dlg = useRef<HTMLDivElement>(null);
@@ -184,7 +186,7 @@ export default function Patch() {
   };
 
   return (
-    <div className="patch" hidden={!open} data-lenis-prevent>
+    <div className={`patch${leaving ? " out" : ""}`} hidden={!shown} inert={leaving} data-lenis-prevent>
       <button type="button" className="patch-scrim" aria-label="Close mission patch" tabIndex={-1} onClick={close} />
       <div className="patch-card" ref={dlg} role="dialog" aria-modal="true" aria-labelledby="patch-h">
         <canvas ref={cv} width={SIZE} height={SIZE} className="patch-cv" role="img" aria-label={`Mission patch for ${stats.cs}: ${stats.mods} of ${MODULES.length} probe modules built, ${stats.eggs} of ${EGG_TOTAL} stars.`} />
