@@ -61,6 +61,20 @@ const narrowOrder: Record<number, number[]> = { [-1]: [], [1]: [] };
 const gutter: Record<number, number> = { [-1]: 0, [1]: 0 };
 /** Narrow screens: the top of the phone pill nav, measured on resize, so the labels stop above it. */
 const navTop = { w: 0, h: 0, y: 0 };
+/**
+ * Label widths, measured in one pass when the viewport changes (or fonts finish loading), not every frame:
+ * reading offsetWidth between the per-label style writes forced a layout per label, every frame.
+ */
+const widths = { key: "", fonts: false, w: [] as number[] };
+function labelWidths(W: number, H: number) {
+  const fontsReady = typeof document !== "undefined" && document.fonts?.status === "loaded";
+  const key = `${W}x${H}`;
+  if (key !== widths.key || fontsReady !== widths.fonts || widths.w.some((v, i) => !v && S.labels[i]?.el)) {
+    widths.key = key; widths.fonts = fontsReady;
+    widths.w = S.labels.map((l) => l?.el?.offsetWidth ?? 0);
+  }
+  return widths.w;
+}
 
 export default function ProbeParticles() {
   const { camera, gl, size } = useThree();
@@ -184,7 +198,8 @@ export default function ProbeParticles() {
     sim.partOff.forEach((v, i) => v.set(EXPLODE[i][0] * und, EXPLODE[i][1] * und, EXPLODE[i][2] * und));
     const u = mat.uniforms;
     u.uBuild.value = S.build; u.uUnd.value = und; u.uHover.value = S.hover;
-    if (mw && !free && !calm) { u.uMouse.value.copy(mw); u.uMouseOn.value += (1 - u.uMouseOn.value) * 0.1; } else u.uMouseOn.value *= 0.9;
+    const mk = 1 - Math.exp(-6.3 * dt); // ~0.1 per frame at 60 fps, the same at any frame rate
+    if (mw && !free && !calm) { u.uMouse.value.copy(mw); u.uMouseOn.value += (1 - u.uMouseOn.value) * mk; } else u.uMouseOn.value *= 1 - mk;
     if (S.dom.mov) S.dom.mov.textContent = String(moving);
     if (S.dom.v) S.dom.v.textContent = peak.toFixed(1);
 
@@ -193,6 +208,7 @@ export default function ProbeParticles() {
     if (labelsEl) { labelsEl.style.opacity = String(Math.max(0, (und - 0.6) / 0.4)); labelsEl.style.pointerEvents = show ? "" : "none"; }
     if (und <= 0.01) return;
     const W = size.width, H = size.height, narrow = W < 640;
+    const lw = labelWidths(W, H);
     const colL = narrow ? 16 : Math.max(40, W * 0.5 - 680), colR = narrow ? W - 16 : Math.min(W - 40, W * 0.5 + 680);
     const placed = ANCHOR.map((A, i) => {
       const E = EXPLODE[i];
@@ -226,7 +242,7 @@ export default function ProbeParticles() {
       [-1, 1].forEach((sd) => {
         const col = placed.filter((q) => narrowSide[q.i] === sd);
         // every leader line in a column ends on one shared x past its widest label, so no line runs through a label
-        const tw = Math.max(0, ...col.map((q) => S.labels[q.i]?.el?.offsetWidth ?? 0));
+        const tw = Math.max(0, ...col.map((q) => lw[q.i] ?? 0));
         const gx = (gutter[sd] = sd < 0 ? colL + tw + 10 : colR - tw - 10), gy = bottom - (rows - 1) * pitch * 0.5;
         // order the rows by each anchor's angle seen from the gutter (steepest on top), so the lines never cross;
         // neighbours only swap once clearly out of order, so camera sway can't shuffle the column every frame
@@ -242,14 +258,19 @@ export default function ProbeParticles() {
       });
     } else [-1, 1].forEach((sd) => {
       const col = placed.filter((q) => q.side === sd).sort((a, b) => a.ay - b.ay);
-      let minY = 120;
-      col.forEach((q) => { q.ly = Math.max(q.ly, minY); minY = q.ly + 66; });
-      let maxY = H - 110;
-      for (let c = col.length - 1; c >= 0; c--) { col[c].ly = Math.min(col[c].ly, maxY); maxY = col[c].ly - 66; }
+      // 76 px between rows (was 66: "Journal" and "Module 02 · Propulsion" nearly touched on the right)
+      const ROW = 76;
+      // right column starts under the HUD readout (top right, down to ~155 px), which "Contact" ran into on short screens
+      let minY = sd > 0 ? 192 : 120; // (a label is centred on ly and ~50 px tall)
+      col.forEach((q) => { q.ly = Math.max(q.ly, minY); minY = q.ly + ROW; });
+      // the planet fills the lower right in this view: the right column stops above it, in dark space, where
+      // labels laid over the lit terrain and clouds were hard to read
+      let maxY = sd > 0 ? Math.min(H - 110, H * 0.68) : H - 110;
+      for (let c = col.length - 1; c >= 0; c--) { col[c].ly = Math.min(col[c].ly, maxY); maxY = col[c].ly - ROW; }
     });
     placed.forEach((q) => {
       const L = S.labels[q.i]; if (!L?.el) return;
-      const tw = L.el.offsetWidth, left = q.side < 0, hot = S.hover === q.i;
+      const tw = lw[q.i] ?? 0, left = q.side < 0, hot = S.hover === q.i;
       L.el.tabIndex = show ? 0 : -1;
       L.el.classList.toggle("right", narrow ? !left : left);
       L.el.classList.toggle("hot", hot);

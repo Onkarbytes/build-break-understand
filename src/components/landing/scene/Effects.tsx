@@ -8,8 +8,9 @@ import * as THREE from "three";
 import { S } from "../state";
 
 /**
- * Cinematic finish (full tier only): SMAA, bloom on bright cores, vignette, a chromatic jolt on impact, then
- * ACES tone mapping. (Grain was dropped: it sparkled on white surfaces.)
+ * Cinematic finish (full tier only): bloom on bright cores, a chromatic jolt on impact, vignette, ACES tone
+ * mapping, then SMAA last, on the tone-mapped image it is designed for (bright rims and thin lines stepped less
+ * than with SMAA first). (Grain was dropped: it sparkled on white surfaces.)
  * - SMAA: the canvas has no MSAA (the composer renders into its own target) so edges aliased; SMAA is the
  *   cheap fix on an integrated GPU.
  * - ToneMapping: the composer switches the renderer's tone mapping off, so without this effect the full tier
@@ -28,11 +29,11 @@ export default function Effects() {
 
   return (
     <EffectComposer multisampling={0}>
-      <SMAA />
       <Bloom mipmapBlur luminanceThreshold={0.62} luminanceSmoothing={0.2} intensity={0.75} radius={0.7} />
       <ChromaticAberration ref={ca} offset={offset} radialModulation={false} modulationOffset={0} />
       <Vignette eskil={false} offset={0.22} darkness={0.62} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      <SMAA />
     </EffectComposer>
   );
 }

@@ -64,7 +64,9 @@ export default function Director() {
     if (d.t) d.t.textContent = S.simT.toFixed(2);
 
     // progress and acts
-    S.prog += (S.progTarget - S.prog) * (S.reduced ? 1 : Math.min(1, dt * 7));
+    // exponential damping (1 - e^(-k dt)) everywhere below: the same glide at 30, 60 or 144 fps
+    const damp = (k: number) => (S.reduced ? 1 : 1 - Math.exp(-k * dt));
+    S.prog += (S.progTarget - S.prog) * damp(7);
     const p = S.prog;
     S.build = clamp01((p - 0.14) / 0.24);
     S.und = smooth(clamp01((p - 0.68) / 0.18));
@@ -85,8 +87,9 @@ export default function Director() {
     // planet spin with drag inertia
     // the opening shot holds the planet on the coastline it was framed for
     if (S.introOn) { S.spin.y = introSpin(portrait); S.drag.vy = 0.0015; }
-    else if (!S.drag.on) { S.drag.vy += (0.0015 - S.drag.vy) * Math.min(1, dt * 0.8); S.spin.y += S.drag.vy * (S.reduced ? 0 : 1); }
-    S.spin.x += (S.drag.rx - S.spin.x) * Math.min(1, dt * 3);
+    // (drag.vy is radians per 60 Hz frame: scaled by dt * 60 so a 30 fps machine spins at the same speed)
+    else if (!S.drag.on) { S.drag.vy += (0.0015 - S.drag.vy) * (1 - Math.exp(-0.8 * dt)); S.spin.y += S.drag.vy * dt * 60 * (S.reduced ? 0 : 1); }
+    S.spin.x += (S.drag.rx - S.spin.x) * (1 - Math.exp(-3 * dt));
 
     // camera: establishing shot on the planet, blended into the probe keyframes
     // reduced motion: no pointer parallax on the camera
@@ -110,7 +113,7 @@ export default function Director() {
 
     // inspecting a craft (establishing view only): ease in beside it with the planet curving away behind
     const want = S.sel >= 0 && S.prog < 0.02 && !S.introOn ? 1 : 0;
-    S.focus += (want - S.focus) * (S.reduced ? 1 : Math.min(1, dt * 2.4));
+    S.focus += (want - S.focus) * damp(2.4);
     if (S.focus < 0.001) S.focus = 0;
     if (S.focus > 0 && S.focusIdx >= 0) {
       const f = smooth(S.focus), o = craftWorld(S.focusIdx, S.simT, S.planetPos, t.a);

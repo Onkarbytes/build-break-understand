@@ -118,9 +118,9 @@ export default function Stage({
         {!lite && (
           // the composer turns the renderer's tone mapping off; ToneMapping puts ACES back so full matches lite
           <EffectComposer multisampling={0}>
-            <SMAA />
             <Bloom mipmapBlur luminanceThreshold={threshold} luminanceSmoothing={0.2} intensity={bloom} radius={0.75} />
             <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+            <SMAA />
           </EffectComposer>
         )}
       </Canvas></GLBoundary>}
