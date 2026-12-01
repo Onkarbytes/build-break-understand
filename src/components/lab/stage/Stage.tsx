@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import GLBoundary, { hasWebGL } from "@/components/GLBoundary";
 import * as THREE from "three";
 import { tier } from "@/lib/perf";
+import { isReading } from "@/lib/reading";
 
 /**
  * Shared 3D stage for the module pages: the same studio lighting, tone mapping and bloom as the
@@ -81,7 +82,14 @@ export default function Stage({
   // (null until known on the client, so the GL context is created once with the right settings)
   const [lite, setLite] = useState<boolean | null>(null);
   const [gl, setGl] = useState(true);
-  useEffect(() => { setLite(tier() === "lite"); setGl(hasWebGL()); }, []);
+  useEffect(() => {
+    setLite(tier() === "lite");
+    // reading mode draws the part instead (see Drawing.tsx): no GL context at all
+    const sync = () => setGl(hasWebGL() && !isReading());
+    sync();
+    window.addEventListener("bbu:read", sync);
+    return () => window.removeEventListener("bbu:read", sync);
+  }, []);
 
   useEffect(() => {
     const el = wrap.current; if (!el) return;
@@ -99,7 +107,7 @@ export default function Stage({
 
   return (
     <div ref={wrap} className={`stage3d${ready ? " ready" : ""}${className ? ` ${className}` : ""}`} role="img" aria-label={label}>
-      {!gl && <NoGL />}
+      {!gl && !isReading() && <NoGL />}
       {lite !== null && gl && <GLBoundary fallback={<NoGL />}><Canvas
         dpr={lite ? 1 : [1, 2]}
         frameloop={live ? "always" : "never"}

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import ProbeDrawing from "./Drawing";
 import type { DayCell } from "./stage/ArrayScene";
 
 /*
@@ -50,6 +51,7 @@ export function HexSchematic({ faces }: { faces: { name: string; note: string }[
     <div className="hexspec" onMouseLeave={() => setAuto(true)}>
       <div className="stage-frame tall" data-rv>
         <BusScene active={hot} />
+        <ProbeDrawing focus="about" id="dw-about" />
         <Hud tl="Module 01 · Bus" tr={<>Face <b>{String(hot + 1).padStart(2, "0")}</b> / 06</>} bl={faces[hot].name} br="Hover a discipline to turn the bus" />
       </div>
       <ol className="hexspec-list">
@@ -89,6 +91,7 @@ export function TestStand() {
     <div className="stand3d" ref={stand}>
       <div className="stage-frame wide" onPointerDown={on(true)} onPointerUp={on(false)} onPointerLeave={on(false)} onPointerCancel={on(false)}>
         <EngineScene throttle={throttle} />
+        <ProbeDrawing focus="projects" id="dw-projects" />
         <Hud tl="Module 02 · Propulsion" tr="Static fire · test stand" br="Hold anywhere on the stand" />
       </div>
       <div className="stand-ctl">
@@ -112,6 +115,7 @@ export function Trace() {
   return (
     <div className="stage-frame bleed trace3d">
       <BoomScene />
+      <ProbeDrawing focus="research" id="dw-research" />
       <Hud tl="Module 03 · Instrument boom" tr="Simulated spectrum · waterfall of the last 56 sweeps" bl={<b ref={read}>f 3.00 · A 0.45</b>} br="Move the cursor to tune: ← → frequency · ↑ ↓ amplitude" />
     </div>
   );
@@ -147,6 +151,13 @@ export function SolarCalendar({ entries, start }: { entries: { date: string; tit
         <Hud tl="Module 04 · Solar arrays" tr={`${WEEKS} weeks · one cell per day`} br="Hover a cell · click a lit one to read it" />
       </div>
       {tip && <span className="solar-tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</span>}
+      <div className="solar-flat" aria-hidden="true">
+        {days.map((d) => {
+          const cls = `sf${d.slug ? " lit" : ""}${d.today ? " today" : ""}${d.future ? " future" : ""}`;
+          const label = `${fmt(d.iso)}${d.title ? ` · ${d.title}` : ""}`;
+          return d.slug ? <Link key={d.iso} href={`/journal/${d.slug}`} className={cls} title={label} tabIndex={-1} /> : <i key={d.iso} className={cls} title={label} />;
+        })}
+      </div>
       <div className="solar-legend"><span><i className="sw" /> No entry</span><span><i className="sw lit" /> Entry</span><span><i className="sw today" /> Today</span><span><i className="sw future" /> Ahead</span></div>
       <ul className="sr-only">{entries.map((e) => <li key={e.slug}><Link href={`/journal/${e.slug}`}>{fmt(e.date)}: {e.title}</Link></li>)}</ul>
     </div>
@@ -163,6 +174,7 @@ export function Core() {
   return (
     <div className="stage-frame tall core3d" data-rv onPointerDown={() => { if (mod.current) mod.current.IGNITE.n++; }}>
       <RtgScene />
+      <ProbeDrawing focus="prometheus" id="dw-prometheus" />
       <Hud tl="Module 05 · RTG power core" tr="Upcoming · a toy model, 5,000 particles" bl={<>Core heat <b ref={read}>0%</b></>} br="Get close to heat it · click to ignite" />
     </div>
   );
@@ -190,6 +202,7 @@ export function Uplink({ channels }: { channels: { label: string; detail: string
     <div className="uplink">
       <div className="stage-frame tall">
         <DishScene locked={!!lock || touch} />
+        <ProbeDrawing focus="contact" id="dw-contact" />
         <Hud tl="Module 06 · High-gain antenna" tr={<><b ref={status}>Searching</b>{lock && <> · {lock}</>}</>}
           bl={<span className="morse" aria-hidden="true">{HELLO.map(([c, m], i) => <span key={i} ref={(el) => { letters.current[i] = el; }}><b>{c}</b><i>{m}</i></span>)}</span>}
           br={lock || touch ? "Keying HELLO to Earth" : "It follows your cursor"} />

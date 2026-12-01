@@ -1,0 +1,120 @@
+/* "Challenge this": the composer drawer, the revision cloud on the page, and the selection button.
+   Engineering-drawing vernacular: a scalloped revision cloud marks the disputed words, a delta carries the report
+   number, and the drawer closes with a title block. */
+
+/* the delta (revision triangle) that marks every challenge entry point, on any page */
+.delta { width: 13px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+
+.chal { position: fixed; inset: 0; z-index: 91; }
+.chal-scrim { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; background: rgba(8, 9, 10, .64); cursor: default; animation: kon-fade .3s ease both; }
+/* with words selected, the page stays lit around them: the spot's shadow does the dimming instead */
+.chal.has-spot .chal-scrim { background: transparent; }
+.chal-spot { position: fixed; border-radius: 4px; box-shadow: 0 0 0 200vmax rgba(8, 9, 10, .66); pointer-events: none; animation: kon-fade .3s ease both; }
+.chal-spot svg { position: absolute; inset: 0; overflow: visible; }
+.chal-spot path, .chal-cloud path { fill: none; stroke: var(--signal-text); stroke-width: 1.8; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: chal-draw .95s .12s cubic-bezier(.6, .1, .3, 1) forwards; }
+.chal-spot path { filter: drop-shadow(0 0 5px rgba(106, 157, 255, .75)); }
+.chal-tag { position: absolute; right: 4px; top: -12px; translate: 0 -100%; display: inline-flex; align-items: center; gap: 7px; font: 500 11px/1 var(--mono); letter-spacing: .08em; color: var(--obsidian); background: var(--signal-text); padding: 6px 9px 6px 8px; border-radius: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .4); animation: chal-stamp .42s .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+.chal-tag .delta { width: 12px; height: 11px; }
+
+.chal-card {
+  position: absolute; top: 12px; right: 12px; bottom: 12px; width: min(492px, calc(100vw - 24px));
+  display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 24px 20px; color: var(--bone); border: 1px solid var(--rule); border-radius: 18px;
+  background-color: var(--obsidian);
+  background-image: linear-gradient(rgba(233, 231, 224, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(233, 231, 224, .035) 1px, transparent 1px);
+  background-size: 22px 22px; background-position: -1px -1px;
+  box-shadow: -30px 0 90px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(233, 231, 224, .05);
+  scrollbar-width: thin; scrollbar-color: rgba(233, 231, 224, .2) transparent;
+  animation: chal-in .55s cubic-bezier(.2, .9, .25, 1) both;
+}
+.chal-card > * { flex-shrink: 0; }
+.chal-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.chal-no { display: inline-flex; align-items: center; gap: 8px; font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--signal-text); }
+.chal-no b { font-weight: 500; color: var(--bone); }
+.chal-x { font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--graphite-text); background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 6px 8px 6px 11px; cursor: pointer; transition: color var(--t-3) var(--ease-out), border-color var(--t-3) var(--ease-out); }
+.chal-x:hover, .chal-x:focus-visible { color: var(--bone); border-color: var(--bone); }
+.chal-card h2 { margin: 10px 0 0; font: 700 clamp(36px, 4.2vw, 50px)/.92 var(--display); letter-spacing: -.045em; }
+.chal-lede { margin: 0; font-size: 14px; line-height: 1.55; color: rgba(233, 231, 224, .78); max-width: 46ch; }
+
+.chal-lbl { display: block; font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--graphite-text); margin: 6px 0 -4px; padding: 0; }
+.chal-lbl span { text-transform: none; letter-spacing: .02em; opacity: .8; margin-left: 6px; }
+.chal-claim { display: flex; flex-direction: column; gap: 14px; }
+.chal-cloud { position: relative; margin: 8px 6px 0; padding: 14px 16px; }
+.chal-cloud svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.chal-cloud textarea { position: relative; display: block; width: 100%; resize: none; border: 0; outline: 0; padding: 0; background: none; color: var(--bone); font: 500 18px/1.38 var(--display); letter-spacing: -.01em; caret-color: var(--signal-text); }
+.chal-cloud textarea::placeholder { color: var(--graphite-text); font-weight: 400; }
+.chal-cloud:focus-within path { stroke: var(--bone); }
+.chal-where { margin: 0; font-size: 13px; color: var(--graphite-text); }
+.chal-where b { font-weight: 500; color: var(--bone); }
+
+.chal-why { border: 0; margin: 0; padding: 0; min-width: 0; }
+.chal-rs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.chal-r { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 13px; border: 1px solid var(--rule); border-radius: 10px; font: 500 14px/1.2 var(--display); cursor: pointer; background: rgba(17, 19, 21, .7); transition: border-color var(--t-3) var(--ease-out), background-color var(--t-3) var(--ease-out), color var(--t-3) var(--ease-out); }
+.chal-r input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.chal-r::before { content: ""; width: 10px; height: 10px; flex: none; border: 1.5px solid currentColor; border-radius: 50%; opacity: .55; transition: background-color var(--t-3) var(--ease-out), opacity var(--t-3) var(--ease-out); }
+.chal-r:hover { border-color: rgba(233, 231, 224, .4); }
+.chal-r.is-on { border-color: var(--signal-text); background: rgba(31, 107, 255, .14); }
+.chal-r.is-on::before { background: var(--signal-text); border-color: var(--signal-text); opacity: 1; box-shadow: 0 0 10px var(--signal-text); }
+.chal-r:has(input:focus-visible) { outline: 2px solid var(--signal-text); outline-offset: 2px; }
+.chal-hint { margin: 10px 0 0; min-height: 1.5em; font-size: 13px; line-height: 1.5; color: rgba(233, 231, 224, .72); }
+
+.chal-in { width: 100%; font: 400 15px/1.5 var(--body); color: var(--bone); background: rgba(17, 19, 21, .82); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; resize: vertical; transition: border-color var(--t-3) var(--ease-out), box-shadow var(--t-3) var(--ease-out); }
+.chal-in::placeholder { color: var(--graphite-text); }
+.chal-in:focus { outline: 0; border-color: var(--signal-text); box-shadow: 0 0 0 3px rgba(31, 107, 255, .22); }
+
+.chal-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.chal-go, .chal-copy { display: inline-flex; align-items: center; gap: 8px; font: 600 14px/1 var(--display); border-radius: 999px; padding: 14px 20px; cursor: pointer; text-decoration: none; transition: background-color var(--t-3) var(--ease-out), border-color var(--t-3) var(--ease-out), transform var(--t-1) var(--ease-out); }
+.chal-go { background: var(--signal); color: var(--on-signal); border: 1px solid var(--signal); }
+.chal-go:hover, .chal-go:focus-visible { background: var(--signal-hover); }
+.chal-copy { background: none; color: var(--bone); border: 1px solid var(--rule); }
+.chal-copy:hover, .chal-copy:focus-visible { border-color: var(--bone); }
+.chal-go:active, .chal-copy:active { transform: scale(.97); }
+.chal-go:focus-visible, .chal-copy:focus-visible, .chal-x:focus-visible, .chal-fine a:focus-visible { outline: 2px solid var(--signal-text); outline-offset: 3px; }
+.chal-fine { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--graphite-text); }
+.chal-fine a { color: var(--bone); text-decoration: underline; text-decoration-color: rgba(106, 157, 255, .6); text-underline-offset: 3px; }
+
+/* title block, as on a drawing sheet */
+.chal-block { display: grid; grid-template-columns: 1fr 1fr 1.3fr; margin: auto 0 0; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+.chal-block div { padding: 9px 11px; border-left: 1px solid var(--rule); background: rgba(17, 19, 21, .85); }
+.chal-block div:first-child { border-left: 0; }
+.chal-block dt { font: 500 9px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--graphite-text); }
+.chal-block dd { margin: 6px 0 0; font: 500 12px/1.2 var(--mono); color: var(--bone); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the page slides left so the clouded words clear the drawer (the amount is set when the challenge opens) */
+.lab-main { transition: translate .6s cubic-bezier(.2, .9, .25, 1); }
+html.challenging .lab-main { translate: var(--chal-shift, 0px) 0; }
+
+/* the button that appears over selected words */
+.chal-pop { position: fixed; z-index: 89; translate: -50% -100%; display: inline-flex; align-items: center; gap: 8px; font: 500 12px/1 var(--mono); letter-spacing: .04em; color: var(--obsidian); background: var(--bone); border: 0; border-radius: 999px; padding: 10px 14px 10px 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .45), 0 0 0 1px rgba(17, 19, 21, .3); cursor: pointer; animation: chal-pop .2s var(--ease-out) both; }
+.chal-pop.is-below { translate: -50% 0; }
+.chal-pop .delta { stroke: var(--signal-ink); }
+.chal-pop:hover, .chal-pop:focus-visible { background: #fff; }
+.chal-pop:focus-visible { outline: 2px solid var(--signal-text); outline-offset: 3px; }
+
+.chal.out { pointer-events: none; }
+.chal.out .chal-scrim, .chal.out .chal-spot { animation: ov-out var(--t-2) var(--ease-in) forwards; }
+.chal.out .chal-card { animation: chal-out var(--t-2) var(--ease-in) forwards; }
+
+@keyframes chal-in { from { opacity: 0; transform: translateX(40px); } }
+@keyframes chal-out { to { opacity: 0; transform: translateX(24px); } }
+@keyframes chal-draw { to { stroke-dashoffset: 0; } }
+@keyframes chal-stamp { from { opacity: 0; scale: 1.6; rotate: -6deg; } }
+@keyframes chal-pop { from { opacity: 0; scale: .85; } }
+
+@media (max-width: 640px) {
+  .chal-card { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 92svh; border-radius: 18px 18px 0 0; padding: 16px 18px calc(18px + env(safe-area-inset-bottom, 0px)); animation-name: chal-up; }
+  .chal.out .chal-card { animation-name: chal-down; }
+  .chal-rs { grid-template-columns: 1fr; }
+  .chal-block { grid-template-columns: 1fr 1fr; }
+  .chal-block div:last-child { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--rule); }
+  .chal-tag { display: none; }
+}
+@keyframes chal-up { from { opacity: 0; transform: translateY(60px); } }
+@keyframes chal-down { to { opacity: 0; transform: translateY(40px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chal-card, .chal-scrim, .chal-spot, .chal-tag, .chal-pop { animation: none !important; }
+  .chal-spot path, .chal-cloud path { animation: none; stroke-dashoffset: 0; }
+  .chal.out { visibility: hidden; }
+  .lab-main { transition: none; }
+}

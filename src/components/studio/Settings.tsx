@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { parseVideo } from "@/lib/embeds";
-import { DISCIPLINES, KIND_LABEL, STATUSES, slugify, type Kind, type PostFields } from "@/lib/studio/model";
+import { DISCIPLINES, FAILURE_STATUSES, KIND_LABEL, STATUSES, slugify, type Failure, type Kind, type PostFields } from "@/lib/studio/model";
 
 export function Settings({ kind, fields, set, slug, setSlug, commitSlug, onPickCover, onDelete }: {
   kind: Kind;
@@ -59,6 +59,14 @@ export function Settings({ kind, fields, set, slug, setSlug, commitSlug, onPickC
               {DISCIPLINES.map((d) => <option key={d}>{d}</option>)}
             </select>
           </label>
+          <label className="st-field">
+            <span>Last updated</span>
+            <div className="st-slug">
+              <input type="date" value={fields.updated} onChange={(e) => set("updated", e.target.value)} aria-describedby="updated-hint" />
+              <button type="button" className="st-btn is-small" onClick={() => set("updated", new Date().toISOString().slice(0, 10))}>Today</button>
+            </div>
+            <small id="updated-hint">The mission board shows this date, and the mission&apos;s signal fades as it gets old. Empty uses the post date.</small>
+          </label>
         </section>
       )}
 
@@ -110,6 +118,31 @@ export function Settings({ kind, fields, set, slug, setSlug, commitSlug, onPickC
         ))}
         <button type="button" className="st-btn is-ghost is-small" onClick={() => set("links", [...fields.links, { label: "", url: "" }])}>Add a link</button>
         <small className="st-hint">Source code, papers, the video. GitHub links also appear under &ldquo;Challenge this&rdquo;.</small>
+      </section>
+
+      <section>
+        <h3>What broke</h3>
+        {fields.failures.map((f, i) => {
+          const put = (patch: Partial<Failure>) => set("failures", fields.failures.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+          return (
+            <fieldset key={i} className="st-failure">
+              <legend className="sr-only">Failure {i + 1}</legend>
+              <input placeholder="What broke, in one line" aria-label={`Failure ${i + 1}: what broke`} value={f.what} onChange={(e) => put({ what: e.target.value })} />
+              <div className="st-linkrow">
+                <select aria-label={`Failure ${i + 1}: status`} value={f.status} onChange={(e) => put({ status: e.target.value as Failure["status"] })}>
+                  {FAILURE_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                </select>
+                <input placeholder="Area, e.g. Landing intro" aria-label={`Failure ${i + 1}: area`} value={f.area} onChange={(e) => put({ area: e.target.value })} />
+                <button type="button" className="st-icon" aria-label={`Remove failure ${i + 1}`} onClick={() => set("failures", fields.failures.filter((_, j) => j !== i))}><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" /></svg></button>
+              </div>
+              <textarea rows={2} placeholder="Why it broke" aria-label={`Failure ${i + 1}: why`} value={f.why} onChange={(e) => put({ why: e.target.value })} />
+              <textarea rows={2} placeholder="What changed because of it" aria-label={`Failure ${i + 1}: fix`} value={f.fix} onChange={(e) => put({ fix: e.target.value })} />
+              {fields.video && <input placeholder="Moment in the video, e.g. 1:42" aria-label={`Failure ${i + 1}: video moment`} value={f.t} onChange={(e) => put({ t: e.target.value })} />}
+            </fieldset>
+          );
+        })}
+        <button type="button" className="st-btn is-ghost is-small" onClick={() => set("failures", [...fields.failures, { what: "", why: "", fix: "", status: "broke", area: "", t: "" }])}>Log a failure</button>
+        <small className="st-hint">Each one shows on the failure ledger, with a link back to this post. Mark it Fixed when the fix ships; nothing is deleted.</small>
       </section>
 
       <section>

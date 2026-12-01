@@ -3,6 +3,7 @@ import BbuMark from "@/components/BbuMark";
 import { FlyIn, FooterTools, LabNav, Magnetic, Reveals } from "@/components/lab/Shell";
 import { MODULES } from "@/lib/probe";
 import "./lab.css";
+import "./records.css";
 import { SOCIALS } from "@/lib/socials";
 
 /** Module pages: a lighter shell than the landing (no WebGL), entered through a wipe from the probe. */
@@ -12,7 +13,7 @@ export default function LabLayout({ children }: { children: React.ReactNode }) {
       <a href="#main" className="skip-link">Skip to content</a>
       <LabNav />
       <FlyIn>
-        <main id="main" className="lab-main" tabIndex={-1}>{children}</main>
+        <main id="main" className="lab-main" tabIndex={-1} data-challenge="">{children}</main>
         <footer className="labfoot">
           <div className="labfoot-modules" aria-label="Modules">
             {MODULES.map((m) => (

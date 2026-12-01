@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { fmtDate, type Entry, type Kind } from "@/lib/content";
+import { CHALLENGE } from "@/lib/challenge";
+import { fmtDate, getLedger, type Entry, type Kind, type LedgerItem } from "@/lib/content";
 import { SOCIALS } from "@/lib/socials";
+import ChallengeButton from "./ChallengeButton";
 import Embeds from "./Embeds";
+import Recorder from "./Recorder";
 
 const STATUS_LABEL: Record<string, string> = {
   idea: "Idea", building: "Building", shipped: "Shipped", paused: "Paused",
@@ -41,9 +44,15 @@ export function Empty({ title, children }: { title: string; children: React.Reac
 }
 
 /** A single entry: sticky meta column on the left, the write-up on the right. */
-export function EntryArticle({ e, back }: { e: Entry; back: { href: string; label: string } }) {
+export async function EntryArticle({ e, back }: { e: Entry; back: { href: string; label: string } }) {
+  const href = `/${e.kind}/${e.slug}`;
+  let failures = e.failures.length ? (await getLedger()).filter((f) => f.post.href === href).reverse() : [];
+  // a draft in Studio's preview isn't in the ledger yet: show its failures without ledger numbers
+  const draft = e.failures.length > 0 && !failures.length;
+  if (draft) failures = e.failures.map((f, i) => ({ ...f, id: `New ${i + 1}`, t: -1, post: { title: e.title, href, date: e.date, when: fmtDate(e.date), kind: e.kind } }));
+  const tape = e.video?.platform === "youtube" && e.marks.length > 0 ? e.video : null;
   return (
-    <article className="entry">
+    <article className="entry" data-challenge={e.title}>
       <Link href={back.href} className="entry-back" data-magnetic>← {back.label}</Link>
       <header className="entry-head">
         <span className="eyebrow">{fmtDate(e.date)} · {e.readingMinutes} min read</span>
@@ -62,8 +71,15 @@ export function EntryArticle({ e, back }: { e: Entry; back: { href: string; labe
           {e.links.length > 0 && <dl><dt>Links</dt><dd>{e.links.map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</dd></dl>}
         </div>
         <div>
-          <div className="prose" dangerouslySetInnerHTML={{ __html: e.html }} />
-          <Discuss e={e} />
+          {tape && (
+            <Recorder
+              id={tape.id} title={e.title} marks={e.marks}
+              failures={failures.filter((f) => f.t >= 0).map((f) => ({ id: f.id, t: f.t, what: f.what, status: f.status }))}
+            />
+          )}
+          <div className="prose" dangerouslySetInnerHTML={{ __html: (tape ? "" : e.lead) + e.html }} />
+          {failures.length > 0 && <Broke items={failures} draft={draft} />}
+          <Discuss e={e} href={href} />
         </div>
       </div>
       <Embeds />
@@ -71,8 +87,39 @@ export function EntryArticle({ e, back }: { e: Entry; back: { href: string; labe
   );
 }
 
-/** No comments on the site (yet): point readers to where the conversation already happens. */
-function Discuss({ e }: { e: Entry }) {
+/** The failures this post logged, each linking to its line in the ledger. */
+function Broke({ items, draft = false }: { items: LedgerItem[]; draft?: boolean }) {
+  const open = items.filter((i) => i.status !== "fixed").length;
+  return (
+    <section className="entry-broke" aria-labelledby="broke-h">
+      <div className="entry-broke-head">
+        <h2 id="broke-h">What broke here</h2>
+        <span>{items.length} logged · {open ? `${open} still open` : "all fixed"}</span>
+      </div>
+      <ol>
+        {items.map((i) => (
+          <li key={i.id} className={`is-${i.status}`}>
+            {(() => {
+              const row = (
+                <>
+                  <span className="eb-id">{i.id}</span>
+                  <i className={`fx-dot is-${i.status}`} aria-hidden="true" />
+                  <span className="eb-what">{i.what}</span>
+                  <span className="eb-st">{i.status === "fixed" ? "Fixed" : i.status === "broke" ? "Still broken" : "Unsolved"}</span>
+                </>
+              );
+              return draft ? <span className="eb-row">{row}</span> : <Link href={`/failures#${i.id}`}>{row}</Link>;
+            })()}
+          </li>
+        ))}
+      </ol>
+      {!draft && <Link href="/failures" className="entry-broke-all">The whole failure ledger</Link>}
+    </section>
+  );
+}
+
+/** No comments on the site: challenges go to GitHub Discussions, and conversation to where the video lives. */
+function Discuss({ e, href }: { e: Entry; href: string }) {
   const seen = new Set<string>();
   const items: { label: string; href: string }[] = [];
   const add = (label: string, href: string) => { if (!seen.has(href)) { seen.add(href); items.push({ label, href }); } };
@@ -83,7 +130,11 @@ function Discuss({ e }: { e: Entry }) {
     <section className="entry-discuss" aria-labelledby={`discuss-${e.slug}`}>
       <span className="eyebrow">Challenge this</span>
       <h2 id={`discuss-${e.slug}`}>Know more than this post does?</h2>
-      <p>Corrections, better methods and collaboration are the point of building in public.</p>
+      <p>Select any sentence to challenge just that part, or challenge the whole post. Challenges open as public discussions on GitHub and get answered there, in the open.</p>
+      <div className="entry-discuss-acts">
+        <ChallengeButton target={{ title: e.title, url: href }} label="Challenge this post" className="tool-btn is-solid" />
+        <a href={`https://github.com/${CHALLENGE.repo}/discussions/categories/${CHALLENGE.category}`} target="_blank" rel="noreferrer">Open challenges ↗</a>
+      </div>
       <ul>{items.map((i) => <li key={i.href}><a href={i.href} target="_blank" rel="noreferrer">{i.label} ↗</a></li>)}</ul>
     </section>
   );

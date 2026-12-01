@@ -1,6 +1,7 @@
 import { Marked, type Token, type Tokens } from "marked";
 import { parseVideo, videoHtml, type Video } from "./embeds";
 import { sanitizeHtml } from "./sanitize";
+import { fmtTime, marksIn, toSeconds, type Mark } from "./timestamps";
 
 /** A paragraph that is nothing but one YouTube/Instagram link becomes an embed. */
 function videoOf(tokens: Token[]): Video | null {
@@ -43,7 +44,26 @@ export function renderMarkdown(body: string, featured: Video | null = null) {
   const html = clean.replace(/<bbu-embed data-i="(\d{1,3})"><\/bbu-embed>/g, (_, i: string) => (found[+i] ? videoHtml(found[+i]) : ""))
     .replace(/<\/?bbu-embed[^>]*>/g, "");
   const videos = [featured, ...found].filter((v): v is Video => !!v).filter((v, i, a) => a.findIndex((x) => x.url === v.url) === i);
-  return { html: (featured ? videoHtml(featured) : "") + html, videos };
+  // a post whose featured video is on YouTube: lines that start with a timestamp become its log (seek buttons; see
+  // Recorder.tsx). Only YouTube's player can be told to seek, so other videos keep their lines as plain text.
+  const marks: Mark[] = featured?.platform === "youtube" ? marksIn(body) : [];
+  // lead: the featured video's placeholder, for pages that don't show it in the recorder
+  return { lead: featured ? videoHtml(featured) : "", html: marks.length ? logLines(html) : html, videos, marks };
+}
+
+/**
+ * "1:42 First break" at the start of a list item or paragraph becomes a seek button. Runs on sanitised HTML, and
+ * what it adds is built only from the digits it matched, so post text can't put anything else into the page.
+ */
+function logLines(html: string) {
+  return html
+    .replace(/<(li|p)>\s*\[?((?:\d{1,2}:)?[0-5]?\d:[0-5]\d)\]?(?:\s*[—–:|-])?\s*/g, (all, tag: string, ts: string) => {
+      const t = toSeconds(ts);
+      if (Number.isNaN(t)) return all;
+      const label = fmtTime(t);
+      return `<${tag} class="tlog-line" data-t="${t}"><button type="button" class="tlog-ts" data-t="${t}" aria-label="Play from ${label}">${label}</button> `;
+    })
+    .replace(/<(ul|ol)>(\s*<li class="tlog-line")/g, '<$1 class="tlog">$2');
 }
 
 export const wordCount = (body: string) => body.split(/\s+/).filter(Boolean).length;

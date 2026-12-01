@@ -8,7 +8,7 @@ const LABEL = { journal: "Journal", projects: "Projects", research: "Research" }
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
 // Embeds are click-to-load buttons on the site; in a feed reader, leave a plain link instead.
 const feedHtml = (e: Entry) =>
-  e.html.replace(/<figure class="embed[\s\S]*?<figcaption>([\s\S]*?)<\/figcaption><\/figure>/g, "<p>$1</p>");
+  (e.lead + e.html).replace(/<figure class="embed[\s\S]*?<figcaption>([\s\S]*?)<\/figcaption><\/figure>/g, "<p>$1</p>");
 
 export async function GET() {
   const all = (await getAllEntries()).slice(0, 50);

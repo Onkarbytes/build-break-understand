@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Empty, EntryList } from "@/components/lab/Entries";
 import ModuleHeader from "@/components/lab/ModuleHeader";
 import { Trace } from "@/components/lab/Signatures";
@@ -13,7 +14,9 @@ export default async function ResearchPage() {
   const entries = await getEntries("research");
   return (
     <>
-      <ModuleHeader slug="research" />
+      <ModuleHeader slug="research">
+        <Link href="/missions" className="board-link">Mission board: what&apos;s moving, and how recently</Link>
+      </ModuleHeader>
       <Trace />
       <section className="lab-sec">
         <div className="legend" data-rv>

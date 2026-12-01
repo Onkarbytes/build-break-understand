@@ -47,6 +47,40 @@ kbd { font: 500 10px/1 var(--mono); padding: 3px 5px; border: 1px solid currentC
 .k-cmd:hover, .k-cmd:focus-visible { color: var(--bone); text-decoration: underline; text-underline-offset: 3px; }
 .k-static { cursor: default; }
 .k-static:hover { color: var(--signal-text); text-decoration: none; }
+/* help groups, and the records the console prints: failures (a line of fracture, then rows), missions, videos,
+   the changelog by day, blueprint links. Status colours match the ledger: broken is signal blue, unsolved amber. */
+.k-table > .k-group { display: block; grid-column: 1 / -1; margin-top: 12px; color: rgba(233, 231, 224, .5); font-size: 11px; letter-spacing: .1em; }
+.k-table > .k-group:first-child { margin-top: 0; }
+.k-fault { display: block; width: 100%; height: auto; margin: 4px 0 8px; overflow: visible; }
+.k-fault-line { fill: none; stroke: rgba(233, 231, 224, .5); stroke-width: 1.2; stroke-linejoin: bevel; }
+.k-fn line { stroke: var(--bone); stroke-width: 1.4; opacity: .75; }
+.k-fn.is-fixed circle { fill: var(--bone); }
+.k-fn.is-broke circle { fill: var(--signal-text); filter: drop-shadow(0 0 3px var(--signal-text)); }
+.k-fn.is-broke .k-fn-halo { fill: none; stroke: var(--signal-text); stroke-width: 1; filter: none; transform-box: fill-box; transform-origin: center; animation: k-ping 2.2s var(--ease-out) infinite; }
+.k-fn.is-unsolved rect { fill: #e0b552; filter: drop-shadow(0 0 3px rgba(224, 181, 82, .8)); }
+@keyframes k-ping { from { opacity: .8; transform: scale(.45); } to { opacity: 0; transform: scale(1.5); } }
+.kon-out a.k-row { display: block; color: inherit; text-decoration: none; }
+.kon-out a.k-row:hover .k-what, .kon-out a.k-row:focus-visible .k-what { color: var(--signal-text); text-decoration: underline; text-underline-offset: 3px; }
+.k-fail { display: grid; grid-template-columns: 6ch 14ch minmax(0, 1fr); column-gap: 1.6ch; }
+.k-st { display: inline-flex; align-items: center; gap: 7px; color: rgba(233, 231, 224, .7); white-space: nowrap; }
+.k-st i { width: 7px; height: 7px; flex: none; box-sizing: border-box; border-radius: 50%; border: 1.5px solid currentColor; }
+.k-st.is-broke { color: var(--signal-text); }
+.k-st.is-broke i { background: var(--signal-text); box-shadow: 0 0 8px var(--signal-text); }
+.k-st.is-unsolved { color: #e0b552; }
+.k-st.is-unsolved i { border: 0; border-radius: 1px; background: #e0b552; transform: rotate(45deg) scale(.86); box-shadow: 0 0 8px rgba(224, 181, 82, .7); }
+.k-sig { white-space: nowrap; color: rgba(233, 231, 224, .7); }
+.k-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; margin-right: 9px; vertical-align: -1px; }
+.k-bars i { width: 3px; background: rgba(233, 231, 224, .18); }
+.k-bars i:nth-child(1) { height: 4px; }
+.k-bars i:nth-child(2) { height: 7px; }
+.k-bars i:nth-child(3) { height: 11px; }
+.k-bars i.on { background: var(--signal-text); box-shadow: 0 0 6px rgba(106, 157, 255, .6); }
+.k-tape { display: inline-block; min-width: 11ch; margin-right: 1.4ch; color: var(--signal-text); }
+.k-daygroup { display: block; }
+.k-day { display: flex; align-items: center; gap: 1.4ch; margin: 10px 0 2px; color: var(--bone); }
+.k-day::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.k-daygroup:first-child .k-day { margin-top: 2px; }
+.k-link { color: var(--bone); word-break: break-all; }
 .kon-in { display: flex; align-items: center; gap: 10px; padding: 12px 18px 14px; border-top: 1px solid var(--rule); font-size: 14px; }
 .kon-in input { flex: 1; min-width: 0; font: inherit; color: var(--bone); background: none; border: 0; outline: 0; caret-color: var(--signal-text); padding: 4px 0; }
 .kon-in:focus-within { background: rgba(31, 107, 255, .06); }
@@ -67,6 +101,11 @@ kbd { font: 500 10px/1 var(--mono); padding: 3px 5px; border: 1px solid currentC
   .kon-in .k-prompt { font-size: 12px; }
   .kon-state, .kon-x kbd { display: none; }
   .k-table { column-gap: 1.4ch; }
+  /* id beside the words, status under them, a little air between failures */
+  .k-fail { grid-template-columns: 6ch minmax(0, 1fr); grid-template-areas: "id what" ". st"; padding: 3px 0 5px; }
+  .k-fail > .k-sha { grid-area: id; }
+  .k-fail > .k-what { grid-area: what; }
+  .k-fail > .k-st { grid-area: st; font-size: 11px; }
 }
 
 /* ---------- break mode ---------- */
@@ -143,7 +182,7 @@ html.breaking body:active { cursor: grabbing; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .kon-win, .kon-scrim, .kl, .bk-bar, .bk-legend, .bk-bp, .bk-box, .bk-lab, .patch-card, .patch-cv, .patch-scrim { animation: none !important; }
+  .kon-win, .kon-scrim, .kl, .k-fn-halo, .bk-bar, .bk-legend, .bk-bp, .bk-box, .bk-lab, .patch-card, .patch-cv, .patch-scrim { animation: none !important; }
   .kon-btn:active, .tool-btn:active { transform: none; }
   .kon.out, .patch.out { visibility: hidden; }
 }

@@ -6,6 +6,20 @@ tags: [build, web, webgl]
 links:
   - label: Source
     url: https://github.com/Onkarbytes
+failures:
+  - what: "The first planet looked washed out"
+    why: "Colours were authored in one colour space and rendered in another."
+    status: fixed
+    area: Rendering
+  - what: "Film grain made every white surface sparkle"
+    fix: "The film grain was removed."
+    status: fixed
+    area: Rendering
+  - what: "The sun lit the wrong side of the planet, three times"
+    why: "It was aimed by intuition."
+    fix: "In the end it was aimed by raycasting from the camera."
+    status: fixed
+    area: Rendering
 ---
 
 The first entry is the site you're reading.

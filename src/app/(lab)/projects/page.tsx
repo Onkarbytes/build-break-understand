@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Empty, EntryList } from "@/components/lab/Entries";
 import ModuleHeader from "@/components/lab/ModuleHeader";
 import { TestStand } from "@/components/lab/Signatures";
@@ -15,6 +16,7 @@ export default async function ProjectsPage() {
   return (
     <>
       <ModuleHeader slug="projects">
+        <Link href="/missions" className="board-link">Mission board: what&apos;s moving, and how recently</Link>
         {/* status counts only mean something once there's a project to count */}
         {entries.length > 0 && (
           <div className="filters" data-rv aria-label="Project counts">

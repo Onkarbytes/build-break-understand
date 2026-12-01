@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Lenis from "lenis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
+import Delta from "@/components/Delta";
 import GLBoundary from "@/components/GLBoundary";
 import ModuleMenu from "@/components/ModuleMenu";
 import { INTRO_SKIP_T, INTRO_T } from "@/lib/intro";
@@ -16,6 +17,7 @@ import { particleCount, tier } from "@/lib/perf";
 import { CRAFT, readout } from "@/lib/traffic";
 import { award } from "@/lib/eggs";
 import { isBreaking, openOverlay } from "@/lib/overlay";
+import { openChallenge } from "@/lib/challenge";
 import { S } from "./state";
 import After from "./After";
 import Scene from "./scene/Scene";
@@ -136,17 +138,39 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
 
   useEffect(() => { if (panel !== null) router.prefetch(`/${MODULES[panel].slug}`); }, [panel, router]);
 
-  // coming back with "Return to orbit" (/?at=orbit): skip the preloader, land on the exploded view
+  // coming back with "Return to orbit" (/?at=orbit): skip the preloader, land on the exploded view.
+  // A blueprint link to one part (/?part=journal) lands there too, and opens that part's panel once the curtain is up.
   const atOrbit = useRef(false);
+  const linkedPart = useRef(-1);
   useEffect(() => {
     S.flyIdx = -1; S.fly = 0; S.hover = -1; S.pendingModule = -1;
-    if (new URLSearchParams(window.location.search).get("at") !== "orbit") return;
+    const q = new URLSearchParams(window.location.search);
+    const part = MODULES.findIndex((m) => m.slug === q.get("part"));
+    if (q.get("at") !== "orbit" && part < 0) return;
     atOrbit.current = true;
+    linkedPart.current = part;
     window.history.replaceState(null, "", "/");
     const max = (trackRef.current?.offsetHeight ?? document.documentElement.scrollHeight) - window.innerHeight;
     window.scrollTo(0, max * 0.95);
     lenisRef.current?.scrollTo(max * 0.95, { immediate: true });
     S.progTarget = S.prog = 0.95;
+  }, []);
+  useEffect(() => {
+    if (!booted || linkedPart.current < 0) return;
+    const i = linkedPart.current;
+    linkedPart.current = -1;
+    setPanel(i); S.hover = i;
+  }, [booted]);
+
+  /** The open part's own address, for the panel's "Copy link". */
+  const [linkCopied, setLinkCopied] = useState(false);
+  useEffect(() => setLinkCopied(false), [panel]);
+  const copyPartLink = useCallback(async (slug: string) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/?part=${slug}`);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2200);
+    } catch { /* clipboard blocked: the address is still /?part=<slug> */ }
   }, []);
 
   // smooth scroll (Lenis), pointer input, keyboard
@@ -399,7 +423,7 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
       </nav>
 
       <main>
-      <GLBoundary fallback={<div id="nogl">This site needs WebGL, which this browser has turned off.</div>}>
+      <GLBoundary fallback={<div id="nogl">This site needs WebGL, which this browser has turned off. <a href="/?read=1">Read it as drawings instead</a>.</div>}>
       <Canvas
         className="stage"
         dpr={dpr}
@@ -408,7 +432,7 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
         camera={{ fov: 38, near: 0.1, far: 3000, position: [0, 0, 200] }}
         onCreated={({ gl }) => gl.setClearColor(0x111315, 1)}
         onPointerMissed={(e) => { if (S.sel >= 0 && e.type === "click") S.select(-1); }}
-        fallback={<div id="nogl">This site needs WebGL, which this browser has turned off.</div>}
+        fallback={<div id="nogl">This site needs WebGL, which this browser has turned off. <a href="/?read=1">Read it as drawings instead</a>.</div>}
         role="img"
         aria-label="A stylised planet you can spin with a probe in orbit. Scrolling dives in to a probe made of particles that is built, shattered by a debris strike and opened into a labelled diagram."
       >
@@ -510,6 +534,12 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
             <div className="panel-row">
               <a ref={enterRef} className="enter" href={`/${mod.slug}`} data-magnetic onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); enterModule(panel!); }}>Enter {mod.section} <i aria-hidden="true">→</i></a>
               <button type="button" onClick={closePanel}>Close</button>
+            </div>
+            <div className="panel-ref">
+              <button type="button" onClick={() => copyPartLink(mod.slug)} aria-live="polite">{linkCopied ? "Link copied" : "Copy link"}</button>
+              <button type="button" onClick={() => openChallenge({ title: `${mod.part}: ${mod.section}`, url: `/?part=${mod.slug}`, quote: mod.description })}>
+                <Delta />Challenge
+              </button>
             </div>
           </>
         )}

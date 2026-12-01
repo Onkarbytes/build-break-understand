@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
+import Delta from "@/components/Delta";
 import ModuleMenu from "@/components/ModuleMenu";
 import { MODULES } from "@/lib/probe";
+import { openChallenge } from "@/lib/challenge";
 import { isBreaking, openOverlay } from "@/lib/overlay";
+import { isReading, setReading } from "@/lib/reading";
 
 const LINKS = [
   { href: "/projects", label: "Projects" },
@@ -15,14 +18,44 @@ const LINKS = [
   { href: "/about", label: "About" },
 ];
 
+/** Whether reading mode is on in this browser (false on the server and the first client render). */
+export function useReadingMode() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const sync = () => setOn(isReading());
+    sync();
+    window.addEventListener("bbu:read", sync);
+    return () => window.removeEventListener("bbu:read", sync);
+  }, []);
+  return on;
+}
+
+/** Reading mode on or off. The two homes are different pages (/ and /read), so on either one it also moves you. */
+export function ReadToggle({ className = "tool-btn" }: { className?: string }) {
+  const on = useReadingMode();
+  const router = useRouter();
+  const path = usePathname();
+  return (
+    <button type="button" className={className} aria-pressed={on} onClick={() => {
+      setReading(!on);
+      // the two homes are different pages: switch between them
+      if (path === "/" && !on) router.push("/read");
+      else if (path === "/read" && on) router.push("/");
+    }}>
+      <i className="read-dot" aria-hidden="true" />Reading mode{on ? ": on" : ""}
+    </button>
+  );
+}
+
 /** Top bar on every module page: monogram, section links, "Return to orbit" and contact. */
 export function LabNav() {
   const path = usePathname();
+  const reading = useReadingMode();
   return (
     <header className="labnav">
       <Link href="/" className="labnav-mark" aria-label="Build Break Understand home"><BbuMark /><span className="wordmark">Build Break Understand</span></Link>
       <nav className="pillnav in-lab" aria-label="Sections">
-        <Link href="/?at=orbit" className="orbit" data-magnetic><span aria-hidden="true">←</span> Orbit</Link>
+        <Link href={reading ? "/" : "/?at=orbit"} className="orbit" data-magnetic><span aria-hidden="true">←</span> {reading ? "Index" : "Orbit"}</Link>
         <ul>
           {LINKS.map((l) => (
             <li key={l.href}><Link href={l.href} aria-current={path.startsWith(l.href) ? "page" : undefined} data-magnetic>{l.label}</Link></li>
@@ -113,6 +146,10 @@ export function FooterTools() {
       <button type="button" className="tool-btn" onClick={(e) => openOverlay("break", at(e))}>Break this page</button>
       <button type="button" className="tool-btn" onClick={() => openOverlay("patch")}>Mission patch</button>
       <button type="button" className="tool-btn" onClick={() => openOverlay("console")}>Console <kbd>/</kbd></button>
+      <button type="button" className="tool-btn" onClick={() => openChallenge({ title: document.title.replace(/\s*·\s*BBU\s*$/, ""), url: window.location.pathname })}>
+        <Delta />Challenge this page
+      </button>
+      <ReadToggle />
     </div>
   );
 }

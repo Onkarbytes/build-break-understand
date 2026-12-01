@@ -5,20 +5,34 @@ import { useEffect, useState } from "react";
 import { recordVisit } from "@/lib/visits";
 import { EGG_TOTAL, type EggEvent } from "@/lib/eggs";
 import { openOverlay } from "@/lib/overlay";
+import { setReading } from "@/lib/reading";
 import BreakMode from "./BreakMode";
+import Challenge, { ChallengeSelect } from "./Challenge";
 import Console from "./Console";
 import Patch from "./Patch";
 import "./overlay.css";
+import "./challenge.css";
 
 /**
- * Site-wide layer, mounted once in the root layout (not on Studio): the console, break mode, the mission patch
- * and the easter-egg toast. Each opens from a window event (lib/overlay), so any page can trigger them.
+ * Site-wide layer, mounted once in the root layout (not on Studio): the console, break mode, the mission patch,
+ * the Challenge composer (and its button over selected words) and the easter-egg toast. Each opens from a window event (lib/overlay), so any page can trigger them.
  */
 export default function Overlay() {
   const path = usePathname() ?? "/";
   const studio = path.startsWith("/admin");
 
   useEffect(() => { if (!studio) recordVisit(path); }, [path, studio]);
+
+  // ?read=1 (or 0) on any address: switch reading mode in this browser, then drop it from the address
+  useEffect(() => {
+    const u = new URL(window.location.href), r = u.searchParams.get("read");
+    // the reading home is reading mode: arriving there by any route turns it on
+    if (u.pathname === "/read" && r !== "0" && !document.documentElement.classList.contains("reading")) { setReading(true); return; }
+    if (r !== "1" && r !== "0") return;
+    setReading(r === "1");
+    u.searchParams.delete("read");
+    window.history.replaceState(window.history.state, "", `${u.pathname}${u.search}${u.hash}`);
+  }, []);
 
   // "/" or "`" opens the console from anywhere, unless the visitor is typing somewhere
   useEffect(() => {
@@ -43,6 +57,8 @@ export default function Overlay() {
       <Console />
       <BreakMode />
       <Patch />
+      <Challenge />
+      <ChallengeSelect />
       <EggToast />
     </>
   );
