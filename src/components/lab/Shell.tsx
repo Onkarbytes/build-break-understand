@@ -52,8 +52,8 @@ export function FlyIn({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.add("fly-blue");
       t = setTimeout(() => document.documentElement.classList.remove("fly-blue"), 1400);
     }
-    // (the plain rise-in wipe is a CSS animation that already started on first paint; see lab.css)
-    return () => { if (t) clearTimeout(t); document.documentElement.classList.remove("fly-blue"); };
+    const r = requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("entered")));
+    return () => { cancelAnimationFrame(r); if (t) clearTimeout(t); document.documentElement.classList.remove("fly-blue"); };
   }, []);
   return <div className="flyin" ref={ref}>{children}</div>;
 }
