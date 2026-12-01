@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { BRAND } from "@/lib/brand";
 import { INTRO_R0, introPose, SUN_INTRO } from "@/lib/intro";
 import { PLANET_RADIUS } from "@/lib/planet";
-import { TAU } from "@/lib/random";
+import { clamp01, smooth, TAU } from "@/lib/random";
 import { angularSpeed, BASES, CRAFT, craftAngle, craftLocal } from "@/lib/traffic";
 import { S } from "../state";
 import { cloudShade } from "./cloudShade";
@@ -154,15 +154,22 @@ function AscentClouds() {
     }
     return out;
   }, []);
-  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3() }), []);
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3() }), []);
   useFrame(() => {
     const m = mesh.current;
     if (!m) return;
+    // only for the climb: they shrink away as the shot pulls back and are gone once it ends. Left in place, this
+    // deck (above the planet's own, and not turning with it) ended up as a white wall on the lower-right limb of
+    // the establishing view. Kept drawn under the preloader so the shader compiles before the shot.
+    const life = S.introOn ? 1 - smooth(clamp01((S.intro - 0.62) / 0.3)) : 0;
+    m.visible = life > 0.001 || !S.booted;
+    if (!m.visible) return;
+    const sc = S.booted ? life : 1;
     let k = 0;
     for (const o of local) {
       if (o.portrait !== S.portrait) continue;
       tmp.q.setFromUnitVectors(Y, tmp.p.copy(o.p).normalize());
-      m.setMatrixAt(k++, tmp.m.compose(tmp.p.copy(o.p).add(S.planetPos), tmp.q, o.s));
+      m.setMatrixAt(k++, tmp.m.compose(tmp.p.copy(o.p).add(S.planetPos), tmp.q, tmp.s.copy(o.s).multiplyScalar(sc)));
     }
     m.count = k;
     m.instanceMatrix.needsUpdate = true;

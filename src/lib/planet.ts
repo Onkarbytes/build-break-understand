@@ -96,21 +96,41 @@ export function placeTrees(n: number) {
   return { matrices, colors, land };
 }
 
-/** Clustered cloud puffs on a shell above the surface. */
+/** Small seeded PRNG (mulberry32), so a layout is the same on every visit. */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Cloud deck height: just over the highest peaks (~1.08). At 1.14 the deck showed as a gap of empty space at the limb. */
+const CLOUD_SHELL = PLANET_RADIUS * 1.1;
+
+/**
+ * Clustered cloud puffs on a shell above the surface. Cluster centres sit on a golden-angle lattice (with a little
+ * seeded jitter) between latitudes +-48 degrees, so they are spread evenly: random centres piled clusters on top of
+ * each other, which read as a white wall when a pile came round to the limb. Each cluster's puffs lie in its tangent
+ * plane on the shell (no radial stacking), and are flat radially so side-on they read as a thin deck.
+ */
 export function placeClouds(clusters: number) {
-  const out: THREE.Matrix4[] = [], q = new THREE.Quaternion(), s = new THREE.Vector3();
+  const rnd = seeded(7), out: THREE.Matrix4[] = [], q = new THREE.Quaternion(), s = new THREE.Vector3(), n = new THREE.Vector3();
+  const GA = Math.PI * (3 - Math.sqrt(5)), Y = 0.75;
   for (let i = 0; i < clusters; i++) {
-    const cd = new THREE.Vector3(Math.random() * 2 - 1, (Math.random() * 2 - 1) * 0.75, Math.random() * 2 - 1).normalize();
+    // Fibonacci lattice on the band |y| <= 0.75, jittered by under half a cell
+    const y = Y * (1 - (2 * (i + 0.5)) / clusters) + (rnd() - 0.5) * (1.2 * Y / clusters);
+    const r = Math.sqrt(1 - y * y), a = i * GA + (rnd() - 0.5) * 0.35;
+    const cd = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).normalize();
     const t1 = new THREE.Vector3().crossVectors(cd, UP).normalize(), t2 = new THREE.Vector3().crossVectors(cd, t1);
-    const nb = 3 + Math.floor(Math.random() * 3);
+    const nb = 3 + Math.floor(rnd() * 3);
     for (let b = 0; b < nb; b++) {
-      const off = t1.clone().multiplyScalar((b - nb / 2) * 1.5 + Math.random() * 0.6).add(t2.clone().multiplyScalar((Math.random() - 0.5) * 1.4));
-      // 1.10: just over the highest peaks (~1.08). At 1.14 the deck showed as a gap of empty space at the limb.
-    const p = cd.clone().multiplyScalar(PLANET_RADIUS * 1.1).add(off);
-      const cs = 1.1 + Math.random() * 1.1 - Math.abs(b - nb / 2) * 0.25;
-      q.setFromUnitVectors(UP, p.clone().normalize());
-      // flat in the radial direction (y): seen from above nothing changes, side-on near the limb they read as a
-      // thin deck instead of piled-up cotton balls
+      const off = t1.clone().multiplyScalar((b - nb / 2) * 1.5 + rnd() * 0.6).add(t2.clone().multiplyScalar((rnd() - 0.5) * 1.4));
+      n.copy(cd).multiplyScalar(CLOUD_SHELL).add(off).normalize();
+      const p = n.clone().multiplyScalar(CLOUD_SHELL); // back onto the shell: every puff at the same height
+      const cs = 1.1 + rnd() * 1.1 - Math.abs(b - nb / 2) * 0.25;
+      q.setFromUnitVectors(UP, n);
       out.push(new THREE.Matrix4().compose(p, q, s.set(cs * 1.35, cs * 0.4, cs * 1.05)));
     }
   }
