@@ -2,7 +2,8 @@
 
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, SMAA, ToneMapping } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import GLBoundary, { hasWebGL } from "@/components/GLBoundary";
 import * as THREE from "three";
@@ -50,7 +51,8 @@ function Parallax({ amount = 0.35, base, fit }: { amount?: number; base: [number
   const { camera, size } = useThree();
   const b = useMemo(() => new THREE.Vector3(...base), [base]);
   useFrame((_, dt) => {
-    const k = Math.min(1, dt * 2.5), z = fit ? fit(size.width / Math.max(1, size.height)) : b.z;
+    // exponential damping: the same glide at 30, 60 or 144 fps
+    const k = 1 - Math.exp(-2.5 * Math.min(dt, 0.1)), z = fit ? fit(size.width / Math.max(1, size.height)) : b.z;
     const a = prefersReduced() ? 0 : amount; // reduced motion: no pointer sway on the camera
     camera.position.x += (b.x + PTR.x * a - camera.position.x) * k;
     camera.position.y += (b.y + PTR.y * a * 0.6 - camera.position.y) * k;
@@ -102,7 +104,8 @@ export default function Stage({
         dpr={lite ? 1 : [1, 2]}
         frameloop={live ? "always" : "never"}
         camera={{ position: camera, fov, near: 0.1, far: 200 }}
-        gl={{ antialias: !lite, powerPreference: "high-performance" }}
+        // no canvas MSAA: on the full tier the composer renders into its own target, so it never applied (SMAA does the edges)
+        gl={{ antialias: false, powerPreference: "high-performance" }}
         onCreated={({ gl }) => { gl.setClearColor(0x111315, 1); requestAnimationFrame(() => { setReady(true); onReady?.(); }); }}
         fallback={null}
       >
@@ -113,8 +116,11 @@ export default function Stage({
         {children}
         <Parallax amount={parallax} base={camera} fit={fit} />
         {!lite && (
+          // the composer turns the renderer's tone mapping off; ToneMapping puts ACES back so full matches lite
           <EffectComposer multisampling={0}>
+            <SMAA />
             <Bloom mipmapBlur luminanceThreshold={threshold} luminanceSmoothing={0.2} intensity={bloom} radius={0.75} />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
           </EffectComposer>
         )}
       </Canvas></GLBoundary>}
