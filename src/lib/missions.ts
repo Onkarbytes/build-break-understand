@@ -91,7 +91,11 @@ const STANDING = [
 ];
 
 const DAY = 86_400_000;
-const daysSince = (iso: string, now: number) => (iso ? Math.max(0, Math.floor((now - Date.parse(`${iso}T12:00:00Z`)) / DAY)) : null);
+/** The lab keeps India time: "today" means the calendar day there, not "less than 24 hours ago". */
+export const LAB_TZ = "Asia/Kolkata";
+const labDay = (now: number) => new Date(now).toLocaleDateString("en-CA", { timeZone: LAB_TZ }); // YYYY-MM-DD
+const daysSince = (iso: string, now: number) =>
+  iso ? Math.max(0, Math.round((Date.parse(labDay(now)) - Date.parse(iso.slice(0, 10))) / DAY)) : null;
 const isOpen = (f: { status: string }) => f.status === "broke" || f.status === "unsolved";
 
 export function missionsFrom(entries: MissionSource[], now: number, lastCommit = ""): Mission[] {

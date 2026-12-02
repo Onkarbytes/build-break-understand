@@ -74,3 +74,12 @@ test("missionsFrom: phases, freshness, open failures and the standing missions",
   assert.equal(replaced.filter((m) => /Prometheus/.test(m.name)).length, 1);
   assert.equal(replaced.find((m) => /Prometheus/.test(m.name))?.name, "Prometheus v1");
 });
+
+test("freshness counts calendar days on the lab's clock, not 24-hour blocks", () => {
+  const site = (now: string) => missionsFrom([], Date.parse(now), "2026-12-01").find((m) => m.name === "This site")!.days;
+  assert.equal(site("2026-12-01T18:00:00Z"), 0, "11:30 PM on 1 Dec in India is still the same day");
+  assert.equal(site("2026-12-01T19:00:00Z"), 1, "12:30 AM on 2 Dec in India is the next day");
+  assert.equal(site("2026-12-02T08:30:00Z"), 1, "the next morning reads yesterday, not today");
+  assert.equal(site("2026-11-30T20:00:00Z"), 0, "1:30 AM on 1 Dec in India is the same day");
+  assert.equal(site("2026-12-11T08:30:00Z"), 10);
+});
