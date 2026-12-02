@@ -34,6 +34,16 @@ reader ──► Cloudflare edge ──► Worker (Next.js via OpenNext) ──�
   and every one linked on its own line in the body. It is rebuilt from the post on each save, in the same transaction.
   Deleting a post deletes its videos (D1 always enforces foreign keys).
 
+`migrations/0002_failures_and_updated.sql` adds two columns to **posts**:
+
+- `failures`: a JSON array of `{what, why, fix, status, area, t}` (status `fixed`, `broke` or `unsolved`; `t` an
+  optional moment in the featured video, like `4:12`). `/failures`, the mission board and the console read it.
+- `updated`: the day a post last changed in a way readers should know about (YYYY-MM-DD, or empty for the post date).
+  The mission board fades a mission's signal as it ages.
+
+Run `npm run db:migrate:remote` (or `npm run db:import:remote`, which applies migrations first) before the code that
+reads these columns goes live, or the pages that list posts fail with "no such column".
+
 Add later changes as new numbered files in `migrations/` (`npx wrangler d1 migrations create bbu <name>`). Never edit
 a migration that has already run.
 
@@ -42,7 +52,7 @@ a migration that has already run.
 ```sh
 npm install
 npm run db:migrate:local      # creates .wrangler/state/... (git ignores it)
-npm run db:import             # optional: copies the old Markdown posts from content/
+npm run db:import             # adds or updates the Markdown posts in content/ (see content/README.md)
 npm run dev                   # http://localhost:3000/admin, no sign-in in development
 npm test                      # security tests: XSS payloads, zod rules, JWT checks, CSRF
 npm run preview               # the real Worker build at http://localhost:8787 (Linux/macOS/WSL; not plain Windows)

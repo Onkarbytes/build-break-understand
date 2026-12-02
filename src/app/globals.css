@@ -331,6 +331,10 @@ body.past .hud, body.past #labels, body.past .copy, body.past #panel { opacity: 
 /* panel: enter a module */
 #panel .panel-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
 #panel .panel-row button { margin-top: 0; }
+/* the part's own address and a way to dispute what the panel says: a quieter row under a drawing-style dashed rule */
+#panel .panel-ref { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; padding-top: 10px; border-top: 1px dashed var(--rule); }
+#panel .panel-ref button { margin-top: 0; display: inline-flex; align-items: center; gap: 7px; }
+#panel .panel-ref .delta { width: 11px; height: 10px; }
 #panel .enter { display: inline-flex; align-items: center; gap: 10px; font: 600 14px/1 var(--display); color: var(--on-signal); background: var(--signal); text-decoration: none; border-radius: 999px; padding: 6px 6px 6px 16px; }
 #panel .enter i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--bone); color: var(--obsidian); font-style: normal; transition: transform .3s; }
 #panel .enter:hover i, #panel .enter:focus-visible i { transform: rotate(-45deg); }

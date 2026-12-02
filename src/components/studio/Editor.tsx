@@ -13,7 +13,7 @@ type Save = "saved" | "dirty" | "saving" | "error";
 type View = "write" | "split" | "preview";
 const pick = (d: PostDoc): PostFields => ({
   title: d.title, date: d.date, summary: d.summary, status: d.status, discipline: d.discipline,
-  tags: d.tags, cover: d.cover, video: d.video, links: d.links, draft: d.draft,
+  tags: d.tags, cover: d.cover, video: d.video, links: d.links, failures: d.failures ?? [], updated: d.updated ?? "", draft: d.draft,
 });
 
 export default function Editor({ doc: initial }: { doc: PostDoc }) {

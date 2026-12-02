@@ -14,8 +14,8 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "db:migrate:local": "wrangler d1 migrations apply bbu --local",
     "db:migrate:remote": "wrangler d1 migrations apply bbu --remote",
-    "db:import": "node scripts/content-to-sql.mjs > content-import.sql.local && wrangler d1 execute bbu --local --file content-import.sql.local",
-    "db:import:remote": "node scripts/content-to-sql.mjs > content-import.sql.local && wrangler d1 execute bbu --remote --file content-import.sql.local"
+    "db:import": "wrangler d1 migrations apply bbu --local && node scripts/content-to-sql.mjs > content-import.sql.local && wrangler d1 execute bbu --local --file content-import.sql.local",
+    "db:import:remote": "wrangler d1 migrations apply bbu --remote && node scripts/content-to-sql.mjs > content-import.sql.local && wrangler d1 execute bbu --remote --file content-import.sql.local"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "1.20.18",

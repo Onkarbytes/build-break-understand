@@ -1,7 +1,7 @@
 import "server-only";
 import { parseVideo, type Video } from "@/lib/embeds";
 import { videosIn } from "@/lib/render";
-import { countWords, slugify, type Kind, type PostDoc, type PostFields, type PostMeta } from "@/lib/studio/model";
+import { countWords, slugify, type Failure, type Kind, type PostDoc, type PostFields, type PostMeta } from "@/lib/studio/model";
 import { db, type D1Statement } from "./client";
 
 /**
@@ -13,13 +13,44 @@ export class NotFound extends Error { constructor(msg = "That post doesn't exist
 interface Row {
   id: number; kind: Kind; slug: string; title: string; date: string; summary: string; status: string;
   discipline: string; tags: string; cover: string; links: string; body: string; draft: number;
-  created_at: number; updated_at: number; video_url: string | null;
+  created_at: number; updated_at: number; video_url: string | null; failures: string; updated: string;
 }
-const SELECT = `SELECT p.id, p.kind, p.slug, p.title, p.date, p.summary, p.status, p.discipline, p.tags, p.cover,
-  p.links, p.body, p.draft, p.created_at, p.updated_at, v.url AS video_url
-  FROM posts p LEFT JOIN videos v ON v.post_id = p.id AND v.featured = 1`;
+const columns = (v2: boolean) => `SELECT p.id, p.kind, p.slug, p.title, p.date, p.summary, p.status, p.discipline, p.tags,
+  p.cover, p.links, p.body, p.draft, p.created_at, p.updated_at, ${v2 ? "p.failures, p.updated" : "'[]' AS failures, '' AS updated"},
+  v.url AS video_url FROM posts p LEFT JOIN videos v ON v.post_id = p.id AND v.featured = 1`;
+
+/**
+ * Migration 0002 adds the failures and updated columns. If the code reaches a database that hasn't had it yet
+ * (merged before `npm run db:migrate:remote`), reads fall back to the old columns instead of taking the site down:
+ * posts show with no failures until the migration runs. Writes still need it.
+ */
+let v2 = true;
+async function rows(sql: (select: string) => D1Statement): Promise<Row[]> {
+  try { return (await sql(columns(v2)).all<Row>()).results; } catch (e) {
+    if (!v2 || !/no such column/i.test(String((e as Error)?.message ?? e))) throw e;
+    v2 = false;
+    console.warn("D1 is missing migration 0002 (failures, updated). Run: npm run db:migrate:remote");
+    return (await sql(columns(false)).all<Row>()).results;
+  }
+}
 
 const json = <T>(s: string, fallback: T): T => { try { return JSON.parse(s) as T; } catch { return fallback; } };
+
+const STATUS = new Set(["fixed", "broke", "unsolved"]);
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+/** Failures as stored (JSON). Anything malformed is dropped, so one bad row can't break the ledger. */
+function toFailures(raw: string): Failure[] {
+  const v = json<unknown>(raw, []);
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((f): Failure[] => {
+    if (!f || typeof f !== "object") return [];
+    const o = f as Record<string, unknown>;
+    const what = str(o.what).trim();
+    if (!what) return [];
+    const status = STATUS.has(str(o.status)) ? (str(o.status) as Failure["status"]) : "broke";
+    return [{ what, why: str(o.why), fix: str(o.fix), status, area: str(o.area), t: str(o.t) }];
+  });
+}
 
 /** A stored post in the shape the site and Studio use. */
 export interface StoredPost extends PostDoc { rowId: number; created: number }
@@ -28,7 +59,8 @@ function toPost(r: Row): StoredPost {
   return {
     rowId: r.id, kind: r.kind, id: r.slug, slug: r.slug, title: r.title, date: r.date, summary: r.summary,
     status: r.status, discipline: r.discipline, tags: json<string[]>(r.tags, []), cover: r.cover,
-    video: r.video_url ?? "", links: Array.isArray(links) ? links : [], draft: r.draft === 1, body: r.body,
+    video: r.video_url ?? "", links: Array.isArray(links) ? links : [], failures: toFailures(r.failures ?? "[]"),
+    updated: r.updated ?? "", draft: r.draft === 1, body: r.body,
     words: countWords(r.body), edited: r.updated_at, created: r.created_at,
   };
 }
@@ -44,26 +76,29 @@ export function asDoc(p: StoredPost): PostDoc {
 
 export async function publishedPosts(kind?: Kind): Promise<StoredPost[]> {
   const d = await db();
-  const q = kind
-    ? d.prepare(`${SELECT} WHERE p.draft = 0 AND p.kind = ?1 ORDER BY p.date DESC, p.id DESC`).bind(kind)
-    : d.prepare(`${SELECT} WHERE p.draft = 0 ORDER BY p.date DESC, p.id DESC`);
-  return (await q.all<Row>()).results.map(toPost);
+  const list = await rows((sel) => kind
+    ? d.prepare(`${sel} WHERE p.draft = 0 AND p.kind = ?1 ORDER BY p.date DESC, p.id DESC`).bind(kind)
+    : d.prepare(`${sel} WHERE p.draft = 0 ORDER BY p.date DESC, p.id DESC`));
+  return list.map(toPost);
 }
 
 export async function publishedPost(kind: Kind, slug: string): Promise<StoredPost | null> {
-  const r = await (await db()).prepare(`${SELECT} WHERE p.draft = 0 AND p.kind = ?1 AND p.slug = ?2`).bind(kind, slug).first<Row>();
+  const d = await db();
+  const [r] = await rows((sel) => d.prepare(`${sel} WHERE p.draft = 0 AND p.kind = ?1 AND p.slug = ?2`).bind(kind, slug));
   return r ? toPost(r) : null;
 }
 
 /* ---------- Studio (drafts included) ---------- */
 
 export async function allPosts(): Promise<PostMeta[]> {
-  const { results } = await (await db()).prepare(`${SELECT} ORDER BY p.updated_at DESC`).all<Row>();
+  const d = await db();
+  const results = await rows((sel) => d.prepare(`${sel} ORDER BY p.updated_at DESC`));
   return results.map((r) => { const { body: _b, rowId: _r, created: _c, ...meta } = toPost(r); void _b; void _r; void _c; return meta; });
 }
 
 export async function anyPost(kind: Kind, slug: string): Promise<StoredPost> {
-  const r = await (await db()).prepare(`${SELECT} WHERE p.kind = ?1 AND p.slug = ?2`).bind(kind, slug).first<Row>();
+  const d = await db();
+  const [r] = await rows((sel) => d.prepare(`${sel} WHERE p.kind = ?1 AND p.slug = ?2`).bind(kind, slug));
   if (!r) throw new NotFound();
   return toPost(r);
 }
@@ -122,10 +157,11 @@ export async function savePost(kind: Kind, slug: string, input: { fields: PostFi
   await d.batch([
     d.prepare(
       `UPDATE posts SET slug = ?1, title = ?2, date = ?3, summary = ?4, status = ?5, discipline = ?6, tags = ?7,
-        cover = ?8, links = ?9, body = ?10, draft = ?11, updated_at = ?12 WHERE id = ?13`,
+        cover = ?8, links = ?9, body = ?10, draft = ?11, updated_at = ?12, failures = ?13, updated = ?14 WHERE id = ?15`,
     ).bind(
       nextSlug, f.title.trim() || "Untitled", f.date, f.summary.trim(), f.status, f.discipline, JSON.stringify(f.tags),
-      f.cover.trim(), JSON.stringify(f.links), input.body.trim(), f.draft ? 1 : 0, Date.now(), current.rowId,
+      f.cover.trim(), JSON.stringify(f.links), input.body.trim(), f.draft ? 1 : 0, Date.now(),
+      JSON.stringify(f.failures), f.updated, current.rowId,
     ),
     d.prepare("DELETE FROM videos WHERE post_id = ?1").bind(current.rowId),
     ...videoInserts(d, current.rowId, featured, input.body),

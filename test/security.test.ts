@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { parseVideo } from "@/lib/embeds";
 import { renderMarkdown } from "@/lib/render";
 import { sanitizeHtml } from "@/lib/sanitize";
 import { createSchema, fieldsSchema, paramsSchema, saveSchema } from "@/lib/studio/schema";
@@ -73,7 +74,7 @@ test("video links on their own line become trusted embeds, and only those", () =
 
 /* ---------- zod ---------- */
 
-const good = { title: "T", date: "2026-11-30", summary: "", status: "", discipline: "", tags: ["a", "a"], cover: "", video: "", links: [], draft: true };
+const good = { title: "T", date: "2026-11-30", summary: "", status: "", discipline: "", tags: ["a", "a"], cover: "", video: "", links: [], failures: [], updated: "", draft: true };
 
 test("fields schema accepts a normal post and dedupes tags", () => {
   const r = fieldsSchema.parse(good);
@@ -95,6 +96,32 @@ test("fields schema rejects bad input", () => {
     { ...good, draft: "false" },
   ];
   for (const b of bad) assert.equal(fieldsSchema.safeParse(b).success, false, JSON.stringify(b).slice(0, 120));
+});
+
+test("failures: a normal one passes, half-written ones are dropped, bad ones are refused", () => {
+  const f = { what: "It broke", why: "", fix: "", status: "broke", area: "Rendering", t: "1:42" };
+  assert.deepEqual(fieldsSchema.parse({ ...good, failures: [f, { ...f, what: "  " }] }).failures, [f]);
+  const bad: Record<string, unknown>[] = [
+    { ...f, status: "solved" }, { ...f, t: "99:99" }, { ...f, t: "1:42<img src=x>" }, { ...f, what: "x".repeat(201) },
+    { ...f, area: "x".repeat(41) }, { ...f, extra: 1 },
+  ];
+  for (const b of bad) assert.equal(fieldsSchema.safeParse({ ...good, failures: [b] }).success, false, JSON.stringify(b).slice(0, 120));
+  assert.equal(fieldsSchema.safeParse({ ...good, failures: Array.from({ length: 31 }, () => f) }).success, false, "more than 30");
+  assert.equal(fieldsSchema.safeParse({ ...good, updated: "2026-02-31" }).success, false, "impossible date");
+  assert.equal(fieldsSchema.safeParse({ ...good, updated: "2026-12-01" }).success, true);
+});
+
+test("video log lines become seek buttons built only from the matched digits", () => {
+  const yt = parseVideo("https://youtu.be/dQw4w9WgXcQ");
+  const body = "- 0:00 Cold open\n- 1:42 <img src=x onerror=alert(1)> It breaks\n- 1:02:03 \"><script>alert(1)</script>\n\nAt 4:12 inline, not a log line.";
+  const { html, marks } = renderMarkdown(body, yt);
+  assert.deepEqual(marks.map((m) => m.t), [0, 102, 3723]);
+  assert.equal((html.match(/class="tlog-ts"/g) ?? []).length, 3);
+  assert.match(html, /<button type="button" class="tlog-ts" data-t="102" aria-label="Play from 1:42">1:42<\/button>/);
+  assert.doesNotMatch(html, BAD);
+  assert.doesNotMatch(html, /data-t="4/, "a timestamp mid-sentence stays text");
+  // no YouTube video, no log: the same lines stay plain text
+  assert.doesNotMatch(renderMarkdown(body).html, /tlog-ts/);
 });
 
 test("half-typed link rows are dropped, not rejected", () => {

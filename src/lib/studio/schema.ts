@@ -1,13 +1,17 @@
 import { z } from "zod";
 import { parseVideo } from "@/lib/embeds";
 import { DISCIPLINES, KINDS, STATUSES, type Kind } from "./model";
+import { TIMESTAMP } from "@/lib/timestamps";
 
 /**
  * Every payload the admin API accepts is parsed here first. Unknown keys are rejected (strictObject),
  * strings are length-capped, and URLs must use an allowed scheme. The D1 table CHECKs repeat the key rules
  * as a second line of defence.
  */
-export const LIMITS = { title: 200, summary: 500, tag: 40, tags: 20, links: 20, label: 80, url: 2048, body: 200_000 } as const;
+export const LIMITS = {
+  title: 200, summary: 500, tag: 40, tags: 20, links: 20, label: 80, url: 2048, body: 200_000,
+  failures: 30, what: 200, why: 600, fix: 600, area: 40,
+} as const;
 
 export const kindSchema = z.enum(KINDS as [Kind, ...Kind[]]);
 export const slugSchema = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,118}[a-z0-9])?$/, "That address isn't valid.");
@@ -39,6 +43,16 @@ export const fieldsSchema = z.strictObject({
     .max(LIMITS.links)
     .transform((ls) => ls.filter((l) => l.label && l.url))
     .pipe(z.array(z.strictObject({ label: z.string(), url: httpUrl }))),
+  // Half-written failures (nothing in "what" yet) are dropped rather than failing autosave, like links.
+  failures: z.array(z.strictObject({
+    what: z.string().trim().max(LIMITS.what),
+    why: z.string().trim().max(LIMITS.why),
+    fix: z.string().trim().max(LIMITS.fix),
+    status: z.enum(["fixed", "broke", "unsolved"]),
+    area: z.string().trim().max(LIMITS.area),
+    t: z.string().trim().max(9).refine((t) => t === "" || TIMESTAMP.test(t), "Video moments look like 1:42 or 1:02:03."),
+  })).max(LIMITS.failures).transform((fs) => fs.filter((f) => f.what)),
+  updated: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, "That date doesn't exist.")]),
   draft: z.boolean(),
 });
 export type ValidFields = z.infer<typeof fieldsSchema>;

@@ -21,6 +21,30 @@ export const STATUSES: Partial<Record<Kind, { value: string; label: string }[]>>
   ],
 };
 
+/**
+ * One thing that broke, logged on the post where it happened. Every published post's failures feed the
+ * failure ledger (/failures). Write them in front matter (see content/README.md) or in Studio.
+ */
+export interface Failure {
+  /** What broke, in one line. */
+  what: string;
+  /** Why it broke, if that's known. */
+  why: string;
+  /** What changed because of it. Empty until something did. */
+  fix: string;
+  status: FailureStatus;
+  /** The part of the work it hit, in a word or two ("Landing intro", "Dev server"). Used as a filter. */
+  area: string;
+  /** Optional moment in the post's featured video where it happens, like "1:42". */
+  t: string;
+}
+export type FailureStatus = "fixed" | "broke" | "unsolved";
+export const FAILURE_STATUSES: { value: FailureStatus; label: string; hint: string }[] = [
+  { value: "fixed", label: "Fixed", hint: "The fix shipped." },
+  { value: "broke", label: "Still broken", hint: "Broken right now. The cause is known or being chased." },
+  { value: "unsolved", label: "Unsolved", hint: "Broken, and nobody knows why yet. Help wanted." },
+];
+
 export interface PostFields {
   title: string;
   date: string;
@@ -31,6 +55,10 @@ export interface PostFields {
   cover: string;
   video: string;
   links: { label: string; url: string }[];
+  /** What broke (see Failure). */
+  failures: Failure[];
+  /** The day this last changed in a way readers should know about (YYYY-MM-DD), or "" to use `date`. */
+  updated: string;
   draft: boolean;
 }
 

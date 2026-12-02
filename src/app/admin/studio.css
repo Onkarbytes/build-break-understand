@@ -331,3 +331,11 @@
 .st-dialog form { display: grid; gap: 16px; }
 .st-imgpreview { max-width: 100%; max-height: 220px; object-fit: contain; border-radius: var(--st-r); border: 1px solid var(--st-line); justify-self: start; }
 .st-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* failures (the post's entries on the failure ledger) */
+.st-failure { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 10px; border: 1px solid var(--st-line-2); border-radius: var(--st-r); min-width: 0; }
+.st-failure input, .st-failure textarea, .st-failure select { width: 100%; min-width: 0; font: inherit; font-size: 13px; color: var(--st-text); background: var(--st-bg); border: 1px solid var(--st-line-2); border-radius: var(--st-r); padding: 7px 9px; }
+.st-failure textarea { resize: vertical; line-height: 1.4; }
+.st-failure .st-linkrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; }
+.st-failure :focus-visible { outline: none; border-color: var(--st-signal-text); }
+.st-slug .st-btn { margin-left: 8px; }
