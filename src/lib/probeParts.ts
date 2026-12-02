@@ -164,7 +164,9 @@ export function buildProbeMaterials() {
     titanium: new THREE.MeshStandardMaterial({ ...common, color: 0xa3a9b0, metalness: 1, roughness: 0.32, envMapIntensity: 1.1 }),
     dark: new THREE.MeshStandardMaterial({ ...common, color: 0x2b3035, metalness: 0.85, roughness: 0.4, side: THREE.DoubleSide }),
     cells: new THREE.MeshPhysicalMaterial({ ...common, map: cells, color: 0xffffff, metalness: 0.35, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.6 }),
-    panelBack: new THREE.MeshStandardMaterial({ ...common, color: 0xd8d6cf, metalness: 0.2, roughness: 0.6 }),
+    // composite grey, not near-white: under the close key light the light backs bloomed, so the arrays read as glowing
+    // white lines edge-on instead of panels with frames
+    panelBack: new THREE.MeshStandardMaterial({ ...common, color: 0x7d828a, metalness: 0.35, roughness: 0.55 }),
     bell: new THREE.MeshStandardMaterial({ ...common, map: heatTintTexture(), metalness: 1, roughness: 0.28, side: THREE.DoubleSide, envMapIntensity: 1.3 }),
     radiator: new THREE.MeshStandardMaterial({ ...common, map: radiatorTexture(), metalness: 0.1, roughness: 0.35 }),
     glass: new THREE.MeshPhysicalMaterial({ ...common, color: 0x05070c, metalness: 0, roughness: 0.04, clearcoat: 1, envMapIntensity: 2 }),

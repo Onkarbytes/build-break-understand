@@ -2,8 +2,10 @@
 
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, SMAA, ToneMapping } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import { useEffect, useMemo, useRef, useState } from "react";
+import GLBoundary, { hasWebGL } from "@/components/GLBoundary";
 import * as THREE from "three";
 import { tier } from "@/lib/perf";
 
@@ -49,7 +51,8 @@ function Parallax({ amount = 0.35, base, fit }: { amount?: number; base: [number
   const { camera, size } = useThree();
   const b = useMemo(() => new THREE.Vector3(...base), [base]);
   useFrame((_, dt) => {
-    const k = Math.min(1, dt * 2.5), z = fit ? fit(size.width / Math.max(1, size.height)) : b.z;
+    // exponential damping: the same glide at 30, 60 or 144 fps
+    const k = 1 - Math.exp(-2.5 * Math.min(dt, 0.1)), z = fit ? fit(size.width / Math.max(1, size.height)) : b.z;
     const a = prefersReduced() ? 0 : amount; // reduced motion: no pointer sway on the camera
     camera.position.x += (b.x + PTR.x * a - camera.position.x) * k;
     camera.position.y += (b.y + PTR.y * a * 0.6 - camera.position.y) * k;
@@ -58,6 +61,8 @@ function Parallax({ amount = 0.35, base, fit }: { amount?: number; base: [number
   });
   return null;
 }
+
+const NoGL = () => <p className="stage-nogl">3D view unavailable: this browser has WebGL turned off.</p>;
 
 export default function Stage({
   children, camera = [0, 0, 6], fov = 32, className, label, glint, bloom = 0.8, threshold = 0.9, parallax = 0.35, onReady, fit,
@@ -75,7 +80,8 @@ export default function Stage({
   // lite tier (see lib/perf): 1x pixels, no MSAA, no bloom pass
   // (null until known on the client, so the GL context is created once with the right settings)
   const [lite, setLite] = useState<boolean | null>(null);
-  useEffect(() => { setLite(tier() === "lite"); }, []);
+  const [gl, setGl] = useState(true);
+  useEffect(() => { setLite(tier() === "lite"); setGl(hasWebGL()); }, []);
 
   useEffect(() => {
     const el = wrap.current; if (!el) return;
@@ -93,11 +99,13 @@ export default function Stage({
 
   return (
     <div ref={wrap} className={`stage3d${ready ? " ready" : ""}${className ? ` ${className}` : ""}`} role="img" aria-label={label}>
-      {lite !== null && <Canvas
+      {!gl && <NoGL />}
+      {lite !== null && gl && <GLBoundary fallback={<NoGL />}><Canvas
         dpr={lite ? 1 : [1, 2]}
         frameloop={live ? "always" : "never"}
         camera={{ position: camera, fov, near: 0.1, far: 200 }}
-        gl={{ antialias: !lite, powerPreference: "high-performance" }}
+        // no canvas MSAA: on the full tier the composer renders into its own target, so it never applied (SMAA does the edges)
+        gl={{ antialias: false, powerPreference: "high-performance" }}
         onCreated={({ gl }) => { gl.setClearColor(0x111315, 1); requestAnimationFrame(() => { setReady(true); onReady?.(); }); }}
         fallback={null}
       >
@@ -108,11 +116,14 @@ export default function Stage({
         {children}
         <Parallax amount={parallax} base={camera} fit={fit} />
         {!lite && (
+          // the composer turns the renderer's tone mapping off; ToneMapping puts ACES back so full matches lite
           <EffectComposer multisampling={0}>
             <Bloom mipmapBlur luminanceThreshold={threshold} luminanceSmoothing={0.2} intensity={bloom} radius={0.75} />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+            <SMAA />
           </EffectComposer>
         )}
-      </Canvas>}
+      </Canvas></GLBoundary>}
     </div>
   );
 }

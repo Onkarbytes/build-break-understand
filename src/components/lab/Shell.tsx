@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import BbuMark from "@/components/BbuMark";
 import ModuleMenu from "@/components/ModuleMenu";
 import { MODULES } from "@/lib/probe";
+import { isBreaking, openOverlay } from "@/lib/overlay";
 
 const LINKS = [
   { href: "/projects", label: "Projects" },
@@ -28,20 +29,43 @@ export function LabNav() {
           ))}
         </ul>
         <ModuleMenu items={MODULES.map((m) => ({ key: m.slug, part: m.part, label: m.section, upcoming: m.upcoming, href: `/${m.slug}`, current: path.startsWith(`/${m.slug}`) }))} />
+        <button type="button" className="kon-btn" aria-label="Open console" title="Console ( / )" onClick={() => openOverlay("console")}>&gt;_</button>
         <Link href="/contact" className="cta" data-magnetic aria-current={path.startsWith("/contact") ? "page" : undefined}>Say hello</Link>
       </nav>
     </header>
   );
 }
 
+/** Set while FlyIn is mounted, i.e. once the visitor is already inside the lab. */
+let labMounted = false;
+/** How the last click moved between modules: "next"/"prev" for the header arrows, "" for anything else. */
+let navDir = "";
+
 /**
- * Entry wipe. If the visitor arrived from the probe, the page opens as a circle growing from the module
- * they clicked (position stored by the landing); otherwise it rises in from below.
+ * For the lab template: null on the first page of a visit (FlyIn's wipe is its entrance),
+ * otherwise the direction of the move that brought the visitor here.
+ */
+export function pageSwapDir(): string | null {
+  if (!labMounted) return null;
+  const d = navDir; navDir = "";
+  return d;
+}
+
+/**
+ * Entry wipe. The page rises in from below with a CSS animation that starts on the first paint (see lab.css).
+ * If the visitor arrived from the probe, it opens instead as a circle growing from the module they clicked
+ * (position stored by the landing), swapped in before the first paint so the rise never shows.
  */
 export function FlyIn({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
+    labMounted = true;
+    const onClick = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest<HTMLElement>("a[data-dir]") : null;
+      navDir = a?.dataset.dir ?? "";
+    };
+    document.addEventListener("click", onClick, true);
     let from: { x: number; y: number } | null = null;
     try { const raw = sessionStorage.getItem("bbu:fly"); if (raw) { from = JSON.parse(raw); sessionStorage.removeItem("bbu:fly"); } } catch { /* storage blocked */ }
     let t: ReturnType<typeof setTimeout> | undefined;
@@ -50,8 +74,12 @@ export function FlyIn({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.add("fly-blue");
       t = setTimeout(() => document.documentElement.classList.remove("fly-blue"), 1400);
     }
-    const r = requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("entered")));
-    return () => { cancelAnimationFrame(r); if (t) clearTimeout(t); document.documentElement.classList.remove("fly-blue"); };
+    return () => {
+      labMounted = false;
+      document.removeEventListener("click", onClick, true);
+      if (t) clearTimeout(t);
+      document.documentElement.classList.remove("fly-blue");
+    };
   }, []);
   return <div className="flyin" ref={ref}>{children}</div>;
 }
@@ -63,7 +91,7 @@ export function Magnetic() {
     let px = -999, py = -999, raf = 0;
     const move = (e: PointerEvent) => { px = e.clientX; py = e.clientY; };
     const tick = () => {
-      document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
+      if (!isBreaking()) document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
         const r = m.getBoundingClientRect(), dx = px - (r.left + r.width / 2), dy = py - (r.top + r.height / 2);
         const d = Math.hypot(dx, dy), reach = Math.max(r.width, r.height) * 0.9, k = d < reach ? (1 - d / reach) * 0.3 : 0;
         m.style.transform = k ? `translate3d(${dx * k}px, ${dy * k}px, 0)` : "";
@@ -75,6 +103,18 @@ export function Magnetic() {
     return () => { cancelAnimationFrame(raf); window.removeEventListener("pointermove", move); };
   }, []);
   return null;
+}
+
+/** Break this page, the mission patch and the console: the same three tools in every footer. */
+export function FooterTools() {
+  const at = (e: React.MouseEvent<HTMLElement>) => { const r = e.currentTarget.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  return (
+    <div className="tools-row">
+      <button type="button" className="tool-btn" onClick={(e) => openOverlay("break", at(e))}>Break this page</button>
+      <button type="button" className="tool-btn" onClick={() => openOverlay("patch")}>Mission patch</button>
+      <button type="button" className="tool-btn" onClick={() => openOverlay("console")}>Console <kbd>/</kbd></button>
+    </div>
+  );
 }
 
 /** Adds .in to [data-rv] elements as they scroll into view. */

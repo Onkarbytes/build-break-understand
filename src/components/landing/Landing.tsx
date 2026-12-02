@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Lenis from "lenis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import BbuMark from "@/components/BbuMark";
+import GLBoundary from "@/components/GLBoundary";
 import ModuleMenu from "@/components/ModuleMenu";
 import { INTRO_SKIP_T, INTRO_T } from "@/lib/intro";
 import { createIntroAudio, setSoundPref, soundPref } from "@/lib/introAudio";
@@ -13,6 +14,8 @@ import { MODULES } from "@/lib/probe";
 import { VERSION } from "@/lib/brand";
 import { particleCount, tier } from "@/lib/perf";
 import { CRAFT, readout } from "@/lib/traffic";
+import { award } from "@/lib/eggs";
+import { isBreaking, openOverlay } from "@/lib/overlay";
 import { S } from "./state";
 import After from "./After";
 import Scene from "./scene/Scene";
@@ -32,13 +35,6 @@ const dprFor = (factor: number) => {
   return 1 + (cap - 1) * factor; // factor moves in steps of 0.5: 1x, halfway, cap
 };
 
-/** Easter eggs, and what finding each one says. */
-const EGGS: Record<string, string> = {
-  astronaut: "Found a lost astronaut. They're fine, they just like the view.",
-  station: "Uplink test received. Hello from the ground.",
-  blueprint: "Blueprint mode. Enter the code again to switch it off.",
-  spin: "Easy. It's the only planet in this scene.",
-};
 const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 
 /** Letters for the hero line, each its own box so the opening shot can stagger them (read as one word via the heading's sr-only text). */
@@ -66,7 +62,6 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
   const [craft, setCraft] = useState<number | null>(null);
   const [intro, setIntro] = useState(false);
   const [sound, setSound] = useState(false);
-  const [toast, setToast] = useState<{ text: string; n: number; key: number } | null>(null);
   const [booted, setBooted] = useState(false);
   const [curtain, setCurtain] = useState(false);
   const bootRef = useRef<HTMLSpanElement>(null);
@@ -196,7 +191,7 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
       }
     };
     const down = (e: PointerEvent) => {
-      if (S.past || S.introOn || (e.target as HTMLElement).closest("button, a, aside, nav, .after, .craft")) return;
+      if (S.past || S.introOn || isBreaking() || (e.target as HTMLElement).closest("button, a, aside, nav, .after, .craft, .kon, .patch")) return;
       move(e);
       if (S.phase === 2) S.strike = true;
       else if (S.prog < 0.05) { S.drag.on = true; S.drag.x = e.clientX; S.drag.y = e.clientY; }
@@ -251,7 +246,8 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
       }
       if (lbl && lbl.textContent !== hint) lbl.textContent = hint;
       // magnetic pull on marked controls (not under reduced motion)
-      if (!S.reduced) document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
+      // (left alone while a page is broken: break mode owns every transform then)
+      if (!S.reduced && !isBreaking()) document.querySelectorAll<HTMLElement>("[data-magnetic]").forEach((m) => {
         const r = m.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
         const dx = S.pointer.x - mx, dy = S.pointer.y - my, d = Math.hypot(dx, dy), reach = Math.max(r.width, r.height) * 0.9;
         const k = d < reach ? (1 - d / reach) * 0.35 : 0;
@@ -329,24 +325,27 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
       S.sel = i;
       setCraft(i >= 0 ? i : null);
     };
-    let found: string[] = [];
-    try { found = JSON.parse(localStorage.getItem("bbu:eggs") ?? "[]"); } catch { /* storage blocked */ }
-    let hide: ReturnType<typeof setTimeout> | undefined;
-    S.egg = (id: string) => {
-      const fresh = !found.includes(id);
-      if (fresh) { found = [...found, id]; try { localStorage.setItem("bbu:eggs", JSON.stringify(found)); } catch { /* storage blocked */ } }
-      // the spin egg would fire on every fast frame of a drag; only report it once per visit
-      if (!fresh && id === "spin") return;
-      setToast({ text: EGGS[id] ?? "", n: found.length, key: Date.now() });
-      if (hide) clearTimeout(hide);
-      hide = setTimeout(() => setToast(null), 5200);
-    };
-    console.log(
-      "%cBuild. Break. Understand.%c\nYou opened the console, so you're the kind of person this site is for.\nThere are %d easter eggs on this page. None of them are in here.",
-      "font: 700 18px 'Space Grotesk', sans-serif; color: #1F6BFF", "font: 12px 'IBM Plex Mono', monospace; color: inherit", Object.keys(EGGS).length,
-    );
-    return () => { if (hide) clearTimeout(hide); S.select = (i: number) => { S.sel = i; }; S.egg = () => {}; };
+    // eggs are shared site-wide (lib/eggs); the toast lives in the root overlay
+    S.egg = award;
+    return () => { S.select = (i: number) => { S.sel = i; }; S.egg = () => {}; };
   }, []);
+
+  // the console and break mode reach into the landing: fly to a module or the orbit view, and hold the scroll while they're open
+  useEffect(() => {
+    const locks = new Set<string>();
+    const goto = (e: Event) => { const i = (e as CustomEvent<number>).detail; if (typeof i === "number" && MODULES[i]) goToModule(i); };
+    const orbit = () => enterLab();
+    const lock = (e: Event) => {
+      const d = (e as CustomEvent<{ who: string; on: boolean }>).detail;
+      if (!d) return;
+      if (d.on) locks.add(d.who); else locks.delete(d.who);
+      if (locks.size) lenisRef.current?.stop(); else if (!S.introOn) lenisRef.current?.start();
+    };
+    window.addEventListener("bbu:goto", goto);
+    window.addEventListener("bbu:orbit", orbit);
+    window.addEventListener("bbu:lock", lock);
+    return () => { window.removeEventListener("bbu:goto", goto); window.removeEventListener("bbu:orbit", orbit); window.removeEventListener("bbu:lock", lock); };
+  }, [goToModule, enterLab]);
 
   // preloader: draw the mark, count the particle field, then lift the curtain
   useEffect(() => {
@@ -395,10 +394,12 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
           ))}
         </ul>
         <ModuleMenu items={MODULES.map((m, i) => ({ key: m.slug, part: m.part, label: m.section, upcoming: m.upcoming, onSelect: () => goToModule(i) }))} />
+        <button type="button" className="kon-btn" aria-label="Open console" title="Console ( / )" onClick={() => openOverlay("console")}>&gt;_</button>
         <button type="button" className="cta" data-magnetic onClick={() => goToModule(CONTACT)}>Say hello</button>
       </nav>
 
       <main>
+      <GLBoundary fallback={<div id="nogl">This site needs WebGL, which this browser has turned off.</div>}>
       <Canvas
         className="stage"
         dpr={dpr}
@@ -420,6 +421,7 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
           <Scene fx={fx} />
         </PerformanceMonitor>
       </Canvas>
+      </GLBoundary>
 
       <div className="hud" aria-hidden="true">
         <div className="tl"><span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span></div>
@@ -567,12 +569,6 @@ export default function Landing({ latest = [], counts = {} }: { latest?: Teaser[
           {/* ends the shot on the spot (it used to fast-forward for a second, which read as "nothing happened") */}
           <button type="button" className="skip" onClick={() => S.finishIntro()}>Skip intro</button>
         </div>
-      </div>
-
-      <div className="egg" role="status" aria-live="polite">
-        {toast && (
-          <p key={toast.key}><span className="pn">Easter egg found · {toast.n} of {Object.keys(EGGS).length}</span>{toast.text}</p>
-        )}
       </div>
 
       <div className="cursor" ref={cursorRef} aria-hidden="true"><span ref={cursorLabel} /></div>

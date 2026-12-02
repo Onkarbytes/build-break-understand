@@ -8,6 +8,7 @@ import { VERSION } from "@/lib/brand";
 import Assembly from "./Assembly";
 import Network from "./Network";
 import type { Teaser } from "./Landing";
+import { FooterTools } from "@/components/lab/Shell";
 
 /*
  * Everything below the probe sequence. Scroll-driven, no animation library:
@@ -346,6 +347,7 @@ export default function After({ onContact, latest = [] }: { onContact: () => voi
           </button>
           {SOCIALS.map((x) => <a key={x.label} className="lnk" href={x.href} target="_blank" rel="noreferrer">{x.label} ↗</a>)}
         </div>
+        <FooterTools />
         <div className="signoff-meta">
           <span className="mark-row"><BbuMark /><span className="wordmark">Build Break Understand</span></span>
           <span>Built in public · Prototype {VERSION}</span>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useExit } from "@/lib/useExit";
 
 export type MenuItem = { key: string; part: string; label: string; upcoming?: boolean; href?: string; current?: boolean; onSelect?: () => void };
 
@@ -14,6 +15,7 @@ export type MenuItem = { key: string; part: string; label: string; upcoming?: bo
  */
 export default function ModuleMenu({ items }: { items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
+  const { shown, leaving } = useExit(open);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const btn = useRef<HTMLButtonElement>(null);
@@ -44,7 +46,7 @@ export default function ModuleMenu({ items }: { items: MenuItem[] }) {
       <button ref={btn} type="button" className="menu-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(true)}>
         Menu
       </button>
-      {mounted && createPortal(<div ref={sheet} id={id} className="msheet" role="dialog" aria-modal="true" aria-label="Sections" hidden={!open} data-lenis-prevent>
+      {mounted && createPortal(<div ref={sheet} id={id} className={`msheet${leaving ? " out" : ""}`} role="dialog" aria-modal="true" aria-label="Sections" hidden={!shown} inert={leaving} data-lenis-prevent>
         <div className="msheet-top">
           <span className="msheet-eyebrow">Modules</span>
           <button type="button" className="msheet-close" onClick={close}>Close</button>
